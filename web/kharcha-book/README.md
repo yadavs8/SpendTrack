@@ -540,7 +540,29 @@ How it behaves:
   count under the old one), warns in Jan–Mar about unused 80C, and exports a proof list (CSV) for the CA.
   A helper, not tax advice.
 
-## Amazon Pay orders no longer slip through (v155, new APK for the notification)
+## Move spends out of a trip (v155)
+Trip mode logs every payment the phone sees, so everyday spends (groceries, bills) can end up on a trip.
+- **Tap a spend** in the trip's Day by day list: **👤 Move to Personal**, **🏠 Move to Family** or **🗑️ Delete spend**. A moved spend leaves the trip and the friends' shared link, the split is worked out again, and **Undo** puts it back on the trip.
+- **☑️ Select** (next to Day by day) picks several spends at once (or **All**), then Personal, Family or Delete. Spends a friend added from the trip link can only be deleted, not moved, because they are not yours.
+
+## Pop-ups fit the screen (v156, new APK for the navigation bar)
+- Every pop-up stays inside the screen. A tall one (many fields, a long list, large phone text, a short or sideways screen) scrolls instead of running off the top and bottom, and its buttons are no longer squeezed.
+- Pop-ups open on top of the More sheet, the side menu and the other sheets instead of partly behind them.
+- The trip **Select** bar sticks below the phone app's ⚙️ button instead of under it.
+- Phone app: the page now stops above Android's navigation bar (it used to run underneath it and hide the bottom of sheets and pop-ups). The strip behind the bar matches light or night mode.
+
+## Taps that did nothing (v157)
+- **Move to Personal / Save sometimes did nothing.** Two causes, both fixed:
+  - The trip page was rebuilt on every background refresh (each load asked the server for the trip a dozen times, and every answer redrew the page), so a tap that landed mid-rebuild hit a button that had just been replaced. The page now redraws only when what it shows changed, and the trip and friends' spends are fetched once at a time.
+  - Pull-down-to-close started at 2px of finger movement, so an ordinary tap that drifted slightly was taken as a pull and its click thrown away. A pull now has to move more than 12px.
+
+## "Save this?" was hidden on some phones (v158)
+On some Android phones, tapping **Save** in an entry's edit form (for example 👤 Personal → Save) seemed to do nothing. The "Save this?" box did open, but only its title showed, as a strip at the top of the screen, and its **Yes, save** button was cut off. v156 had sized pop-up backgrounds with `100dvh`, which some Android WebViews compute far too small. Pop-up backgrounds are now pinned to the four screen edges and never clip their box.
+
+## Pop-ups always in front (v159)
+On some Android phones a pop-up ("Save this?", the trip spend choices) was drawn behind the page, so Save or Move to Personal could not be reached. `toplayer.js` now moves every pop-up that is on screen into a native `<dialog>` opened with `showModal()`, the browser's top layer, which nothing on the page can cover whatever its CSS. Pop-ups keep their own look and buttons; Escape or the back gesture closes the newest one. Browsers without `<dialog>` are unaffected.
+
+## Amazon Pay orders no longer slip through (v160, new APK for the notification)
 A card payment "on AMAZON PAY WALL" only loads the Amazon Pay balance, so it is not spending; the Blinkit / Amazon
 order it paid for is, and Amazon's own message about it (an email) usually never reached the phone. Now:
 - **Phone:** 10 minutes after such a top-up, if no Amazon Pay purchase was logged, a notification asks
