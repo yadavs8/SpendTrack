@@ -1155,3 +1155,9 @@ html.theme-fade, html.theme-fade body, html.theme-fade *, html.theme-fade *::bef
 #kb-top:not([open]) { display: none; }
 #kb-top::backdrop { background: transparent; }
 #kb-top > .modal-backdrop { position: fixed; }
+
+/* v160: Amazon Pay top-ups waiting for their purchase (walletprompt.js) */
+.wp-card { border-color: rgba(245, 183, 10, 0.55); }
+.wp-row { display: grid; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
+.wp-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.wp-acts .scope-pill { margin: 0; }

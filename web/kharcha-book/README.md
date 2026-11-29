@@ -561,3 +561,13 @@ On some Android phones, tapping **Save** in an entry's edit form (for example �
 
 ## Pop-ups always in front (v159)
 On some Android phones a pop-up ("Save this?", the trip spend choices) was drawn behind the page, so Save or Move to Personal could not be reached. `toplayer.js` now moves every pop-up that is on screen into a native `<dialog>` opened with `showModal()`, the browser's top layer, which nothing on the page can cover whatever its CSS. Pop-ups keep their own look and buttons; Escape or the back gesture closes the newest one. Browsers without `<dialog>` are unaffected.
+
+## Amazon Pay orders no longer slip through (v160, new APK for the notification)
+A card payment "on AMAZON PAY WALL" only loads the Amazon Pay balance, so it is not spending; the Blinkit / Amazon
+order it paid for is, and Amazon's own message about it (an email) usually never reached the phone. Now:
+- **Phone:** 10 minutes after such a top-up, if no Amazon Pay purchase was logged, a notification asks
+  "₹2,089.90 went into Amazon Pay. What did you buy?" with **Blinkit / Amazon / Other**.
+- **Form:** shop and the **full order amount** (part may come from the balance: the 18 Nov Blinkit order was ₹2,294,
+  the card paid ₹2,089.90). Logs "👛 Amazon Pay · <shop>", which counts as spending; the top-up still does not.
+- **Home** shows a card for top-ups of the last 3 days still waiting; the **Wallet** page lists all of the last 30
+  days, with "Kept in wallet" for money that stays in the balance.
