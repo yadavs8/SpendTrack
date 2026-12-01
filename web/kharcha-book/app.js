@@ -5315,26 +5315,40 @@
      whole trip's history, not just what gets added from today onward. Entries already mirrored
      (tracked in the map) are skipped, so this is safe to call every time "Invite" is tapped, not
      just the first time. */
+  // v160: one copy run per trip at a time (two at once each saw "not shared yet" and both added a copy, which left
+  // the friends' ledger with duplicate Airbnb rows), and each run also tidies your own rows there: a duplicate, or a
+  // row whose spend has changed or left the trip, is removed. Friends' rows (member_id set) are never touched, and
+  // nothing is removed unless all your entries are loaded.
+  var tripBackfillRunning = {};
   function backfillTripExpensesToShared(tripName) {
-    if (!tripName || !sb) return;
+    if (!tripName || !sb || tripBackfillRunning[tripName]) return;
+    tripBackfillRunning[tripName] = true;
     ensureTripRow(tripName).then(function (trip) {
       if (!trip || !trip.invite_token) return;
       return sb.rpc('trip_summary', { p_invite_token: trip.invite_token }).then(function (res) {
+        if (res && res.error) return;
         var existingShared = (res && res.data && res.data[0] && res.data[0].expenses) || [];
-        var localEntries = getTripSummary(state.entries, tripName, []).entries;
+        var localEntries = getTripSummary(state.entries, tripName, []).entries.filter(function (e) { return !isTripSettlementEntry(e); });
         var map = loadTripMirrorMap();
+        var mine = existingShared.filter(function (se) { return !se.member_id && !isTripSettlementEntry({ desc: se.description }); });
+        var used = {};
+        function sameSpend(se, e) {
+          return Math.abs(Number(se.amount) - Number(e.amount)) < 0.01 && Math.abs(new Date(se.spent_at).getTime() - new Date(e.ts).getTime()) < 5000;
+        }
         localEntries.forEach(function (e) {
-          if (map[e.id]) return;
-          var isAlreadyShared = existingShared.some(function (se) {
-            return !se.member_id && Math.abs(Number(se.amount) - Number(e.amount)) < 0.01 &&
-                   Math.abs(new Date(se.spent_at).getTime() - new Date(e.ts).getTime()) < 5000;
-          });
-          if (isAlreadyShared) return;
+          var match = mine.filter(function (se) { return !used[se.id] && (map[e.id] === se.id || sameSpend(se, e)); })[0];
+          if (match) { used[match.id] = true; return; }
+          if (map[e.id]) return;   // this device already copied it; the row is not in the summary yet
           mirrorOwnerTripExpense(tripName, e.amount, cleanScopePrefix(e.desc), new Date(e.ts).toISOString(), e.id, parseTripSplit(e.desc));
         });
+        if (state.mode !== 'db') return;
+        var stale = mine.filter(function (se) { return !used[se.id]; });
+        stale.forEach(function (se) { sb.from('trip_expenses').delete().eq('id', se.id).then(function () {}, function () {}); });
+        if (stale.length) { delete tripGuestEntriesCache[tripName]; }
       });
-    }).catch(function () {});
+    }).catch(function () {}).then(function () { delete tripBackfillRunning[tripName]; });
   }
+
 
   /** Renders the invite status row (or hides it) for whichever trip is currently being viewed. */
   // Guest-added expenses, converted to the exact shape every other trip calculation already
@@ -5363,13 +5377,13 @@
   }
 
   var guestFetchPending = {};
-  function fetchGuestTripEntries(tripName) {
-    if (!tripName || !sb || tripGuestEntriesCache[tripName] !== undefined || guestFetchPending[tripName]) return;
+  function fetchGuestTripEntries(tripName, refresh) {   // refresh: fetch again, keep what is shown until the new list arrives
+    if (!tripName || !sb || guestFetchPending[tripName] || (!refresh && tripGuestEntriesCache[tripName] !== undefined)) return;
     guestFetchPending[tripName] = true;   // v157: one fetch at a time, not one per render
     ensureTripRow(tripName).then(function (trip) {
-      if (!trip || !trip.invite_token) { tripGuestEntriesCache[tripName] = []; return; }
+      if (!trip || !trip.invite_token) { if (!refresh) tripGuestEntriesCache[tripName] = []; return; }
       // Friends' own UPI ids (entered on the trip link) prefill Pay UPI; never overwrite one already saved here.
-      sb.rpc('trip_member_upis', { p_invite_token: trip.invite_token }).then(function (r) {
+      if (!refresh) sb.rpc('trip_member_upis', { p_invite_token: trip.invite_token }).then(function (r) {
         if (r.error || !r.data) return;
         r.data.forEach(function (row) {
           if (row.is_owner) return; // that's you
@@ -5378,7 +5392,7 @@
         });
       }, function () {});
       return sb.rpc('trip_summary', { p_invite_token: trip.invite_token }).then(function (res) {
-        if (res.error || !res.data || !res.data.length) { tripGuestEntriesCache[tripName] = []; return; }
+        if (res.error || !res.data || !res.data.length) { if (!refresh || !res.error) { var was0 = (tripGuestEntriesCache[tripName] || []).length; tripGuestEntriesCache[tripName] = []; if (refresh && was0) render(); } return; }
         var guestRows = (res.data[0].expenses || []).filter(function (e) { return e.member_id; });
         var synth = guestRows.map(function (e) {
           return {
@@ -5391,12 +5405,24 @@
             isGuestEntry: true // not a daily_expenses row -- editable here (via delete), not the usual edit form
           };
         });
+        var changed = JSON.stringify(tripGuestEntriesCache[tripName] || null) !== JSON.stringify(synth);
         tripGuestEntriesCache[tripName] = synth;
-        render(); // now that friends' contributions are known, redo totals/categories/balances with them
+        if (changed) render(); // now that friends' contributions are known, redo totals/categories/balances with them
       });
-    }).catch(function () { tripGuestEntriesCache[tripName] = []; })
+    }).catch(function () { if (!refresh) tripGuestEntriesCache[tripName] = []; })
       .then(function () { delete guestFetchPending[tripName]; });
   }
+  // v162: friends' spends from the trip link show up here while you look, not only after reopening the app.
+  // While the Trips page is on screen it checks every 20 s (as the trip link does), and again when you come back to
+  // the app. The page only redraws when something actually changed.
+  function refreshFriendsSpends() {
+    var sec = $('trips-sec');
+    if (!sb || document.hidden || !sec || sec.hidden) return;
+    Object.keys(tripGuestEntriesCache).forEach(function (name) { fetchGuestTripEntries(name, true); });
+  }
+  setInterval(refreshFriendsSpends, 20000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshFriendsSpends(); });
+
 
   function renderTripInviteRow(tripName) {
     var row = $('trip-invite-row');
