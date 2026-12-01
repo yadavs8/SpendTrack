@@ -6,7 +6,7 @@
 <title>SpendTrack — Shared Trip</title>
 <meta name="description" content="View and add to a shared trip's spending, no account needed.">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=162">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=163">
 <meta name="theme-color" content="#0284C7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -114,6 +114,16 @@
   /* UPI Payment Modal */
   .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
   .modal-box { background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:22px; width:100%; max-width:400px; box-shadow:0 12px 32px rgba(0,0,0,0.18); display:flex; flex-direction:column; gap:14px; animation:modalPop 0.2s cubic-bezier(0.16,1,0.3,1); }
+  /* v163: "Who are you?" -- tap your name */
+  .who-h { margin:0 0 4px; font-size:1.15rem; }
+  .who-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:10px; margin:4px 0 6px; }
+  .who-btn { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); font:inherit; font-weight:700; font-size:1rem; cursor:pointer; text-align:left; min-height:56px; }
+  .who-btn:active { transform:scale(.98); background:var(--accent-soft); }
+  .who-btn.busy { border-color:var(--accent); background:var(--accent-soft); }
+  .who-btn:disabled:not(.busy) { opacity:.5; }
+  .who-av { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-size:.85rem; font-weight:800; }
+  .who-n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .who-other { display:block; width:100%; margin-top:10px; padding:10px; border:0; background:transparent; color:var(--accent); font:inherit; font-weight:600; font-size:.9rem; cursor:pointer; }
   @keyframes modalPop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
   .modal-title { font-weight:700; font-size:1.2rem; margin:0; }
   .modal-sub { color:var(--muted); font-size:0.88rem; margin:-4px 0 0; }
@@ -127,8 +137,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=162" onerror="void 0"></script>
-<script src="ledger-logic.js?v=162"></script>
-<script src="trip.js?v=162"></script>
+<script src="config.js?v=163" onerror="void 0"></script>
+<script src="ledger-logic.js?v=163"></script>
+<script src="trip.js?v=163"></script>
 </body>
 </html>

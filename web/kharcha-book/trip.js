@@ -385,6 +385,35 @@
     });
   }
 
+  // v163: enter as a name on the trip (an existing friend gets their own membership back on this device)
+  function joinAs(displayName) {
+    return sb.rpc('trip_join_as', { p_invite_token: token, p_display_name: displayName }).then(function (res) {
+      if (res.error) {
+        // a database without trip_join_as yet: fall back to the old join (works for new names)
+        if (/trip_join_as|function .* does not exist|PGRST202/i.test((res.error.message || '') + (res.error.code || ''))) return join(displayName, null);
+        throw res.error;
+      }
+      var row = res.data && res.data[0];
+      if (!row) throw new Error('Could not join this trip.');
+      return row;
+    });
+  }
+  // The names to offer on "Who are you?": everyone already on the trip, plus the friends the organiser listed in the link.
+  function tripNames() {
+    var fromLink = (new URLSearchParams(window.location.search).get('f') || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var add = function (list, n) {
+      n = String(n || '').trim();
+      if (!n || canonicalTripName(n).toLowerCase() === OWNER_KEY) return;
+      if (!list.some(function (x) { return x.toLowerCase() === n.toLowerCase(); })) list.push(n);
+    };
+    return sb.rpc('trip_member_names', { p_invite_token: token }).then(function (res) {
+      var names = [];
+      if (!res.error && res.data) res.data.forEach(function (r) { add(names, r.member_name); });
+      fromLink.forEach(function (n) { add(names, n); });
+      return names;
+    }, function () { var names = []; fromLink.forEach(function (n) { add(names, n); }); return names; });
+  }
+
   var UPI_RE = /^[a-z0-9._-]{2,64}@[a-z][a-z0-9.-]{1,30}$/i;
   function setMyUpi(upi) {
     var m = savedMembership();
@@ -423,7 +452,47 @@
     }, function () {});
   }
 
+  // v163: "Who are you?" -- tap your name and you are in. Typing a name stays available for anyone not listed.
   function renderJoinForm(tripName) {
+    app.innerHTML = '';
+    app.appendChild(renderHero(tripName));
+    var card = el('div', 'card who-card');
+    card.appendChild(el('h2', 'who-h', 'Who are you?'));
+    card.appendChild(el('p', 'sub', 'Tap your name to see what has been spent and add what you paid.'));
+    var grid = el('div', 'who-grid'); grid.appendChild(el('p', 'sub', 'Loading names…'));
+    card.appendChild(grid);
+    var err = el('p', 'err'); err.hidden = true; card.appendChild(err);
+    var other = el('button', 'who-other', 'Someone else? Type your name'); other.type = 'button';
+    other.addEventListener('click', function () { renderTypeNameForm(tripName); });
+    card.appendChild(other);
+    app.appendChild(card);
+    var joinBanner = renderInstallBanner();   // after the names: picking your name comes first
+    if (joinBanner) app.appendChild(joinBanner);
+    tripNames().then(function (names) {
+      grid.innerHTML = '';
+      if (!names.length) { renderTypeNameForm(tripName); return; }
+      names.forEach(function (n) {
+        var b = el('button', 'who-btn'); b.type = 'button';
+        var av = el('span', 'who-av', n.trim().split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase());
+        b.appendChild(av); b.appendChild(el('span', 'who-n', n));
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(grid.querySelectorAll('button'), function (x) { x.disabled = true; });
+          b.classList.add('busy'); err.hidden = true;
+          joinAs(n).then(function (row) {
+            saveMembership({ guest_token: row.guest_token, display_name: row.display_name });
+            renderTrip(row.trip_name);
+          }).catch(function (e) {
+            err.textContent = (e && e.message) || 'Could not open the trip. Try again.'; err.hidden = false;
+            b.classList.remove('busy');
+            Array.prototype.forEach.call(grid.querySelectorAll('button'), function (x) { x.disabled = false; });
+          });
+        });
+        grid.appendChild(b);
+      });
+    });
+  }
+
+  function renderTypeNameForm(tripName) {
     app.innerHTML = '';
     app.appendChild(renderHero(tripName));
     var joinBanner = renderInstallBanner();
@@ -449,7 +518,7 @@
       var upi = uinput.value.trim();
       if (upi && !UPI_RE.test(upi)) { err.textContent = 'That UPI ID looks wrong (like name@bank). Fix it or leave it empty.'; err.hidden = false; return; }
       btn.disabled = true; err.hidden = true;
-      join(name, null).then(function (row) {
+      joinAs(name).then(function (row) {
         saveMembership({ guest_token: row.guest_token, display_name: row.display_name });
         if (upi) setMyUpi(upi).catch(function () {});
         renderTrip(row.trip_name);
@@ -470,6 +539,9 @@
     });
     input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') btn.click(); });
     card.appendChild(err); card.appendChild(btn);
+    var back = el('button', 'who-other', '← Back to names'); back.type = 'button';
+    back.addEventListener('click', function () { renderJoinForm(tripName); });
+    card.appendChild(back);
     app.appendChild(card);
     input.focus();
   }
