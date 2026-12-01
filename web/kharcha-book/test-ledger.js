@@ -974,3 +974,36 @@ t('v148: incomes file themselves', () => {
   assert.strictEqual(I('Acct XX602 is credited with Rs 10700.00 from RISHABH SHOKEEN. UPI:666530867505-ICICI Bank.', '💰 Received · Rishabh Shokeen'), null);
   assert.strictEqual(I('... INFY ...', '💼 Salary 1 (September month salary)'), null, 'your own label wins');
 });
+
+t('Splitwise trip categories: explicit tags override regex, clean labels preserved, maxLen respected', () => {
+  assert.strictEqual(L.parseExplicitTripCategory('✈️ Goa: [Food] Ramesh UPI'), 'food');
+  assert.strictEqual(L.parseExplicitTripCategory('✈️ Goa: [Travel] Uber ride'), 'travel');
+  assert.strictEqual(L.parseExplicitTripCategory('[Drinks] Old Monk'), 'beverages');
+  assert.strictEqual(L.tripSplitCategory('✈️ Goa: [Stay] Ramesh UPI').key, 'stay');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Uber to Mall Road').key, 'travel');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Souvenir mall shopping').key, 'shopping');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Paragliding Solang').key, 'activities');
+  assert.strictEqual(L.tripItemLabel('✈️ Goa: [Food] Dinner at Curlies [Paid by Rahul]'), 'Dinner at Curlies');
+
+  const tagged60 = L.applyTripCategoryTag('✈️ Manali Trip: Very Long Merchant Name At Old Manali Market [Paid by Rahul]', 'food', 60);
+  assert.ok(tagged60.length <= 60, 'daily_expenses description stays <= 60 chars: ' + tagged60.length);
+  assert.ok(tagged60.includes('[Food]'));
+  assert.ok(tagged60.startsWith('✈️ Manali Trip: '));
+
+  const retagged = L.applyTripCategoryTag('✈️ Goa: [Other] Uber Cab [Split: Me, Rahul]', 'travel', 60);
+  assert.strictEqual(retagged, '✈️ Goa: [Travel] Uber Cab [Split: Me, Rahul]');
+
+  const summary = L.tripSplitCategoriesSummary([
+    { amount: 5000, description: '[Stay] Villa' },
+    { amount: 1200, description: '[Food] Dinner' },
+    { amount: 800, description: 'Uber airport' },
+    { amount: 1000, description: '🤝 Settlement to Rahul' }
+  ]);
+  assert.strictEqual(summary.byKey.stay.total, 5000);
+  assert.strictEqual(summary.byKey.food.total, 1200);
+  assert.strictEqual(summary.byKey.travel.total, 800);
+  assert.strictEqual(summary.byKey.other.total, 0);
+
+  assert.strictEqual(L.extractTripName('✈️ Manali Trip: Hotel'), 'Manali Trip');
+  assert.strictEqual(L.extractTripName('Trip: Snacks'), 'Trip');
+});
