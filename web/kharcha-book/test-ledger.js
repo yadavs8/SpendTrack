@@ -529,6 +529,27 @@ t('tripSettlement: full settlement payment of 30,000 at once settles everyone sq
   assert.strictEqual(r.transfers.length, 0);
 });
 
+t('v155: Amazon Pay top-ups waiting for their purchase (real history, 18 Nov)', () => {
+  const T = (d) => Date.parse(d + '+05:30'), card = 'BP-ICICIT-S INR x spent using ICICI Bank Card XX1014 on AMAZON PAY WALL.';
+  const rows = [
+    { id: 'a1', ts: T('2026-10-20T16:18:43'), amount: 734, desc: '👛➕ Amazon Pay · ICICI card ··1014', raw: card },
+    { id: 'a2', ts: T('2026-10-20T16:18:39'), amount: 734, desc: '👛 Amazon Pay · 🏠 Blinkit' },
+    { id: 'b1', ts: T('2026-11-02T11:06:18'), amount: 1387.88, desc: '👛➕ Amazon Pay · ICICI card ··1014', raw: card },
+    { id: 'b2', ts: T('2026-11-02T12:29:26'), amount: 1412, desc: '👛 Amazon Pay · 🏠 Blinkit grocery expenses' },
+    { id: 'c1', ts: T('2026-11-09T14:13:45'), amount: 148, desc: '👛➕ Amazon Pay · ICICI card ··1014', raw: card },
+    { id: 'c2', ts: T('2026-11-09T14:13:46'), amount: 318, desc: '👛 Amazon Pay · Blinkit' },
+    { id: 'd1', ts: T('2026-11-09T19:10:19'), amount: 144, desc: '👛➕ Amazon Pay · ICICI card ··1014', raw: card },
+    { id: 'd2', ts: T('2026-11-09T19:10:16'), amount: 144, desc: '👛 Amazon Pay · Blinkit' },
+    { id: 'e1', ts: T('2026-11-18T08:48:31'), amount: 2089.9, desc: '👛➕ Amazon Pay · ICICI card ··1014', raw: card },
+    { id: 'f1', ts: T('2026-11-15T10:00:00'), amount: 25, desc: '👛➕ Amazon Pay · Cashback / adjustment' }
+  ];
+  const now = T('2026-11-18T12:00:00');
+  assert.deepStrictEqual(L.waitingTopups(rows, now).map((e) => e.id), ['e1']);
+  assert.deepStrictEqual(L.waitingTopups(rows, now, ['e1']).map((e) => e.id), []);
+  rows.push({ id: 'e2', ts: T('2026-11-18T12:05:00'), amount: 2294, desc: '👛 Amazon Pay · Blinkit' });
+  assert.deepStrictEqual(L.waitingTopups(rows, T('2026-11-18T12:10:00')).map((e) => e.id), []);
+});
+
 console.log(n + ' tests passed');
 
 
@@ -952,4 +973,37 @@ t('v148: incomes file themselves', () => {
   assert.strictEqual(I('Ac XX0096 Credited with Rs.43000.00 JD-PNBSMS-S', '💰 Received · Received', 'PNB'), null, "mother's own account is left alone");
   assert.strictEqual(I('Acct XX602 is credited with Rs 10700.00 from RISHABH SHOKEEN. UPI:666530867505-ICICI Bank.', '💰 Received · Rishabh Shokeen'), null);
   assert.strictEqual(I('... INFY ...', '💼 Salary 1 (September month salary)'), null, 'your own label wins');
+});
+
+t('Splitwise trip categories: explicit tags override regex, clean labels preserved, maxLen respected', () => {
+  assert.strictEqual(L.parseExplicitTripCategory('✈️ Goa: [Food] Ramesh UPI'), 'food');
+  assert.strictEqual(L.parseExplicitTripCategory('✈️ Goa: [Travel] Uber ride'), 'travel');
+  assert.strictEqual(L.parseExplicitTripCategory('[Drinks] Old Monk'), 'beverages');
+  assert.strictEqual(L.tripSplitCategory('✈️ Goa: [Stay] Ramesh UPI').key, 'stay');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Uber to Mall Road').key, 'travel');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Souvenir mall shopping').key, 'shopping');
+  assert.strictEqual(L.tripSplitCategory('✈️ Manali: Paragliding Solang').key, 'activities');
+  assert.strictEqual(L.tripItemLabel('✈️ Goa: [Food] Dinner at Curlies [Paid by Rahul]'), 'Dinner at Curlies');
+
+  const tagged60 = L.applyTripCategoryTag('✈️ Manali Trip: Very Long Merchant Name At Old Manali Market [Paid by Rahul]', 'food', 60);
+  assert.ok(tagged60.length <= 60, 'daily_expenses description stays <= 60 chars: ' + tagged60.length);
+  assert.ok(tagged60.includes('[Food]'));
+  assert.ok(tagged60.startsWith('✈️ Manali Trip: '));
+
+  const retagged = L.applyTripCategoryTag('✈️ Goa: [Other] Uber Cab [Split: Me, Rahul]', 'travel', 60);
+  assert.strictEqual(retagged, '✈️ Goa: [Travel] Uber Cab [Split: Me, Rahul]');
+
+  const summary = L.tripSplitCategoriesSummary([
+    { amount: 5000, description: '[Stay] Villa' },
+    { amount: 1200, description: '[Food] Dinner' },
+    { amount: 800, description: 'Uber airport' },
+    { amount: 1000, description: '🤝 Settlement to Rahul' }
+  ]);
+  assert.strictEqual(summary.byKey.stay.total, 5000);
+  assert.strictEqual(summary.byKey.food.total, 1200);
+  assert.strictEqual(summary.byKey.travel.total, 800);
+  assert.strictEqual(summary.byKey.other.total, 0);
+
+  assert.strictEqual(L.extractTripName('✈️ Manali Trip: Hotel'), 'Manali Trip');
+  assert.strictEqual(L.extractTripName('Trip: Snacks'), 'Trip');
 });

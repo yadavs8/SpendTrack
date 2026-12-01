@@ -267,9 +267,12 @@
   function renderList(root) {
     var api = K.tripsApi, trips = api.list();
     var head = el('div', 'th-head'); head.appendChild(el('h2', 'th-title', 'Your trips'));
+    var hActs = el('div'); hActs.style.display = 'flex'; hActs.style.gap = '8px';
+    var hub = el('button', 'th-new', '⚖️ Splitwise Hub'); hub.type = 'button';
+    hub.addEventListener('click', function () { location.href = 'split.html'; });
     var nb = el('button', 'th-new', '+ New trip'); nb.type = 'button';
     nb.addEventListener('click', function () { var b = $('trip-new-btn'); if (b) b.click(); });
-    head.appendChild(nb); root.appendChild(head);
+    hActs.appendChild(hub); hActs.appendChild(nb); head.appendChild(hActs); root.appendChild(head);
     if (!trips.length) {
       var e = el('div', 'th-empty'); e.appendChild(el('span', 'th-art', '🧳'));
       e.appendChild(el('b', null, 'Plan your first trip')); e.appendChild(el('p', null, 'Add friends from your contacts, log spends as you go, and everyone sees the same day-by-day list from one link.'));
@@ -301,10 +304,11 @@
     add.addEventListener('click', function () { ui.tools = true; render(); setTimeout(function () { var f = $('trip-exp-amt') || document.querySelector('#trips-sec input'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } }, 60); });
     var sh = el('button', 'th-act', '🔗 Share link'); sh.type = 'button'; sh.addEventListener('click', function () { shareLink(trip); });
     var cp = el('button', 'th-act', '📋 Copy link'); cp.type = 'button'; cp.addEventListener('click', function () { copyLink(trip); });
+    var sp = el('button', 'th-act', '🏷️ Categorize & Split'); sp.type = 'button'; sp.addEventListener('click', function () { location.href = 'split.html?trip=' + encodeURIComponent(trip); });
     var rn = el('button', 'th-act', '✏️ Rename'); rn.type = 'button'; rn.addEventListener('click', function () { ui.trip = null; api.rename(trip); });
     var dl = el('button', 'th-act danger', '🗑️ Delete trip'); dl.type = 'button'; dl.setAttribute('data-self-confirm', '');
     dl.addEventListener('click', function () { api.remove(trip, function () { closeTrip(); }); });
-    acts.appendChild(add); acts.appendChild(sh); acts.appendChild(cp); acts.appendChild(rn); if (api.remove) acts.appendChild(dl);
+    acts.appendChild(add); acts.appendChild(sp); acts.appendChild(sh); acts.appendChild(cp); acts.appendChild(rn); if (api.remove) acts.appendChild(dl);
     root.appendChild(acts);
 
     // people

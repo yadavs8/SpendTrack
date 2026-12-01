@@ -44,12 +44,127 @@
     { key: 'beverages', name: 'Beverages', emoji: '🍻', re: /\b(?:liquor|alcohol|wine|beer|beverage|beverages|drinks|drink|theka|bar|pub|brewery|whiskey|whisky|scotch|vodka|rum|gin|cocktail|cocktails|spirits|wine\s*(?:and|&)?\s*beer)\b/i }
   ];
 
+  var TRIP_SPLIT_CATS = [
+    { key: 'stay', name: 'Stay Expenses', short: 'Stay', tag: '[Stay]', emoji: '🏨', color: '#2563EB' },
+    { key: 'food', name: 'Food & Dining', short: 'Food', tag: '[Food]', emoji: '🍔', color: '#EA580C' },
+    { key: 'travel', name: 'Travel & Cabs', short: 'Travel', tag: '[Travel]', emoji: '🚗', color: '#0284C7',
+      re: /\b(?:cab|taxi|uber|ola|rapido|auto|rickshaw|flight|indigo|air\s*india|vistara|spicejet|akasa|train|irctc|metro|bus|redbus|volvo|toll|fastag|parking|ferry|shuttle|transport|rental|scooty|bike\s*rent|car\s*rent)\b/i },
+    { key: 'fuel', name: 'Fuel & Petrol', short: 'Fuel', tag: '[Fuel]', emoji: '⛽', color: '#DC2626' },
+    { key: 'beverages', name: 'Drinks & Nightlife', short: 'Drinks', tag: '[Drinks]', emoji: '🍻', color: '#9333EA' },
+    { key: 'activities', name: 'Activities & Entry', short: 'Activities', tag: '[Activities]', emoji: '🎟️', color: '#0D9488',
+      re: /\b(?:ticket|tickets|entry|museum|fort|palace|park|safari|trek|paragliding|rafting|boating|boat|kayak|ski|zipline|ropeway|cable\s*car|spa|massage|show|concert|pass|activity|activities|guide)\b/i },
+    { key: 'shopping', name: 'Shopping & Supplies', short: 'Shopping', tag: '[Shopping]', emoji: '🛍️', color: '#DB2777',
+      re: /\b(?:shopping|mall|market|souvenir|gift|clothes|blinkit|zepto|instamart|bigbasket|amazon|flipkart|mart|store|pharmacy|medical|chemist|sunscreen|groceries|water\s*bottle)\b/i },
+    { key: 'other', name: 'Other Expenses', short: 'Other', tag: '[Other]', emoji: '📦', color: '#64748B' }
+  ];
+
+  var TRIP_TAG_TO_KEY = {
+    stay: 'stay', hotel: 'stay',
+    fuel: 'fuel', petrol: 'fuel',
+    food: 'food', dining: 'food',
+    beverages: 'beverages', drinks: 'beverages', drink: 'beverages',
+    travel: 'travel', cab: 'travel', transport: 'travel',
+    activities: 'activities', activity: 'activities', act: 'activities',
+    shopping: 'shopping', shop: 'shopping',
+    other: 'other', misc: 'other'
+  };
+
+  function parseExplicitTripCategory(desc) {
+    var str = String(desc || '');
+    var m = str.match(/\[(stay|hotel|fuel|petrol|food|dining|beverages|drinks|drink|travel|cab|transport|activities|activity|act|shopping|shop|other|misc)\]/i);
+    if (!m) return '';
+    return TRIP_TAG_TO_KEY[m[1].toLowerCase()] || '';
+  }
+
+  function findSplitCat(key) {
+    for (var i = 0; i < TRIP_SPLIT_CATS.length; i++) {
+      if (TRIP_SPLIT_CATS[i].key === key) return TRIP_SPLIT_CATS[i];
+    }
+    return TRIP_SPLIT_CATS[TRIP_SPLIT_CATS.length - 1];
+  }
+
   function tripItemCategory(desc) {
+    var explicit = parseExplicitTripCategory(desc);
+    if (explicit) {
+      for (var j = 0; j < TRIP_CATEGORY_DEFS.length; j++) {
+        if (TRIP_CATEGORY_DEFS[j].key === explicit) return TRIP_CATEGORY_DEFS[j];
+      }
+      var sc = findSplitCat(explicit);
+      return { key: sc.key, name: sc.name, emoji: sc.emoji };
+    }
     var raw = tripItemLabel(desc).toLowerCase();
     for (var i = 0; i < TRIP_CATEGORY_DEFS.length; i++) {
       if (TRIP_CATEGORY_DEFS[i].re.test(raw)) return TRIP_CATEGORY_DEFS[i];
     }
     return { key: 'other', name: 'Activities & Other', emoji: '🎟️' };
+  }
+
+  function tripSplitCategory(desc) {
+    var explicit = parseExplicitTripCategory(desc);
+    if (explicit) return findSplitCat(explicit);
+    var raw = tripItemLabel(desc).toLowerCase();
+    for (var i = 0; i < TRIP_CATEGORY_DEFS.length; i++) {
+      if (TRIP_CATEGORY_DEFS[i].re.test(raw)) return findSplitCat(TRIP_CATEGORY_DEFS[i].key);
+    }
+    for (var k = 0; k < TRIP_SPLIT_CATS.length; k++) {
+      if (TRIP_SPLIT_CATS[k].re && TRIP_SPLIT_CATS[k].re.test(raw)) return TRIP_SPLIT_CATS[k];
+    }
+    return findSplitCat('other');
+  }
+
+  function tripSplitCategoriesSummary(expenses) {
+    var map = {}, order = [];
+    TRIP_SPLIT_CATS.forEach(function (c) {
+      var o = { key: c.key, name: c.name, short: c.short, tag: c.tag, emoji: c.emoji, color: c.color, total: 0, count: 0, items: [] };
+      map[c.key] = o;
+      order.push(o);
+    });
+    (expenses || []).forEach(function (e) {
+      if (isTripSettlement(e)) return;
+      var c = tripSplitCategory(e.desc || e.description || e.label);
+      var target = map[c.key] || map.other;
+      target.total = (toPaise(target.total) + toPaise(e.amount)) / 100;
+      target.count += 1;
+      target.items.push(e);
+    });
+    return { byKey: map, list: order };
+  }
+
+  var CAT_TAG_STRIP_RE = /\[(stay|hotel|fuel|petrol|food|dining|beverages|drinks|drink|travel|cab|transport|activities|activity|act|shopping|shop|other|misc)\]/gi;
+
+  function applyTripCategoryTag(desc, catKey, maxLen) {
+    var limit = maxLen || 80;
+    var cat = findSplitCat(catKey);
+    var str = String(desc || '').replace(CAT_TAG_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
+    if (!str) str = 'Expense';
+    var prefixMatch = str.match(/^((?:[✈\u2708\uFE0F\uD83D\uDEEB\uD83D\uDEEC]+\s*[^:\[]+:\s*)|(?:trip\s*:\s*))/i);
+    var prefix = prefixMatch ? prefixMatch[1] : '';
+    var rest = prefix ? str.slice(prefix.length).trim() : str;
+    var tailTags = [];
+    rest = rest.replace(/\[(?:paid\s+by|split)\s*:?[^\]]*\]/gi, function (m) {
+      tailTags.push(m.trim());
+      return ' ';
+    }).replace(/\s+/g, ' ').trim();
+    if (!rest) rest = 'Expense';
+    var tag = cat.tag;
+    var tail = tailTags.length ? (' ' + tailTags.join(' ')) : '';
+    var fixedLen = prefix.length + tag.length + 1 + tail.length;
+    if (fixedLen < limit) {
+      var avail = limit - fixedLen;
+      if (rest.length > avail) rest = rest.slice(0, avail).trim();
+      return (prefix + tag + ' ' + rest + tail).trim();
+    }
+    var bodyAvail = Math.max(1, limit - prefix.length - tag.length - 1);
+    if (rest.length > bodyAvail) rest = rest.slice(0, bodyAvail).trim();
+    return (prefix + tag + ' ' + rest).slice(0, limit).trim();
+  }
+
+  function extractTripName(desc) {
+    if (!desc) return '';
+    var m = String(desc).match(/^[✈\u2708\uFE0F\uD83D\uDEEB\uD83D\uDEEC]+\s*([^:\[]+):/);
+    if (m && m[1]) return m[1].trim();
+    var m2 = String(desc).match(/^\s*trip\s*:\s*/i);
+    return m2 ? 'Trip' : '';
   }
 
   function tripCategoriesSummary(expenses) {
@@ -375,6 +490,23 @@
     if (/\btowards\s+axio\b/i.test(raw) || /\bamazon\s*pay\s*later\b/i.test(raw)) return '\u{1F501} Amazon Pay Later bill (Axio)';
     return null;
   }
+  /* ---------- v155: Amazon Pay top-ups still waiting for their purchase ----------
+     A card charge "on AMAZON PAY WALL" moves money into the wallet; the Blinkit / Amazon order it paid for is the
+     spending, and its own message (Amazon's email) often never reaches the phone. A top-up is "waiting" when no
+     wallet purchase is logged from 15 minutes before it to 6 hours after, and you have not said it stays in the wallet. */
+  function waitingTopups(entries, nowMs, keptIds, days) {
+    var since = nowMs - (days || 30) * 864e5, kept = {};
+    (keptIds || []).forEach(function (id) { kept[id] = 1; });
+    var list = (entries || []).filter(function (e) { return e && !e.synthetic; });
+    var spends = list.filter(function (e) { var w = parseWalletDesc(e.desc); return w && w.kind === 'spend'; });
+    return list.filter(function (e) {
+      if (e.ts < since || e.ts > nowMs || kept[e.id]) return false;
+      var w = parseWalletDesc(e.desc);
+      if (!w || w.kind !== 'topup' || !/card|upi/i.test(w.note + ' ' + (e.raw || ''))) return false;   // cashback / adjustments are not top-ups to explain
+      return !spends.some(function (s) { return s.ts >= e.ts - 15 * 60000 && s.ts <= e.ts + 6 * 3600000; });
+    }).sort(function (a, b) { return b.ts - a.ts; });
+  }
+
   /* ---------- v142: smarter by itself ---------- */
   // Bank SMS carry the balance after each payment. Between two of them, the logged ins and outs must add up;
   // when they don't, money moved that is not in the book ("₹177 left ICICI between 5 and 10 Nov").
@@ -1856,10 +1988,10 @@
     splitPaise: splitPaise, tripItemLabel: tripItemLabel, tripSettlement: tripSettlement, canonicalTripParticipant: canonicalTripParticipant,
     isTripSettlement: isTripSettlement, parseTripSettlementPayee: parseTripSettlementPayee,
     upiPayLink: upiPayLink, settleMessage: settleMessage, whatsappLink: whatsappLink,
-    tripItemCategory: tripItemCategory, tripCategoriesSummary: tripCategoriesSummary, TRIP_CATEGORY_DEFS: TRIP_CATEGORY_DEFS,
+    tripItemCategory: tripItemCategory, tripCategoriesSummary: tripCategoriesSummary, TRIP_CATEGORY_DEFS: TRIP_CATEGORY_DEFS, TRIP_SPLIT_CATS: TRIP_SPLIT_CATS, parseExplicitTripCategory: parseExplicitTripCategory, tripSplitCategory: tripSplitCategory, tripSplitCategoriesSummary: tripSplitCategoriesSummary, applyTripCategoryTag: applyTripCategoryTag, extractTripName: extractTripName,
     cleanName: cleanName, nameKey: nameKey, parseLoans: parseLoans, repaid: repaid, outstanding: outstanding,
     addPayment: addPayment, editLoan: editLoan, editPayment: editPayment, summarize: summarize,
-    walletTopupDesc: walletTopupDesc, walletSpendDesc: walletSpendDesc, parseWalletDesc: parseWalletDesc, autoMoneyMove: autoMoneyMove, billsToPay: billsToPay, smsBalance: smsBalance, balanceGaps: balanceGaps, creditName: creditName, incomeKind: incomeKind, learnedScope: learnedScope, payeeCore: payeeCore,
+    walletTopupDesc: walletTopupDesc, walletSpendDesc: walletSpendDesc, waitingTopups: waitingTopups, parseWalletDesc: parseWalletDesc, autoMoneyMove: autoMoneyMove, billsToPay: billsToPay, smsBalance: smsBalance, balanceGaps: balanceGaps, creditName: creditName, incomeKind: incomeKind, learnedScope: learnedScope, payeeCore: payeeCore,
     parseWallets: parseWallets, walletState: walletState, walletReconcile: walletReconcile,
     smartSearch: smartSearch, smsAccounts: smsAccounts, searchInsights: searchInsights, payeeName: payeeName, tripDiaryLabel: tripDiaryLabel, placeIn: placeIn, categoryOf: categoryOf, personOf: personOf, findPaybacks: findPaybacks, peopleLedger: peopleLedger, cleanBankAccounts: cleanBankAccounts, smsSourceBank: smsSourceBank, findRefunds: findRefunds, isRefundText: isRefundText, looksLikeCardBill: looksLikeCardBill, KITCHEN_SEED: KITCHEN_SEED, parseOrderText: parseOrderText, vendorOf: vendorOf, vendorKind: vendorKind, learnVendor: learnVendor, vendorGuess: vendorGuess, kitchenItemFor: kitchenItemFor, parseItemsText: parseItemsText, itemsFromPattern: itemsFromPattern, summarizeItems: summarizeItems, refundShop: refundShop, recurringSeries: recurringSeries, safeToSpend: safeToSpend, creepingSpends: creepingSpends, seriesKey: seriesKey, askQuery: askQuery, forecastMonth: forecastMonth, unusualSpends: unusualSpends,
     payCycles: payCycles, lastWorkingDay: lastWorkingDay, nextPayday: nextPayday, parseBank: parseBank, parseAvlBalance: parseAvlBalance, balanceFromSms: balanceFromSms, bankEstimate: bankEstimate, parseTransfers: parseTransfers

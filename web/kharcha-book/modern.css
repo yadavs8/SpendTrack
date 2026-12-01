@@ -1125,10 +1125,16 @@ html.theme-fade, html.theme-fade body, html.theme-fade *, html.theme-fade *::bef
 .th-act:disabled { opacity: .45; cursor: default; }
 .th-cb { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent, #0284c7); pointer-events: none; }
 .th-item.picked { background: color-mix(in srgb, var(--accent, #0284c7) 10%, transparent); }
-/* v160: tapping a trip spend opens its choices right under it, in the list (no pop-up that can end up hidden) */
+/* v162: tapping a trip spend opens its choices right under it, in the list (no pop-up that can end up hidden) */
 .th-item.open { background: color-mix(in srgb, var(--accent, #0284c7) 8%, transparent); }
 .th-fix { display: grid; gap: 8px; margin: 2px 0 10px 44px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .th-fix-q { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
 .th-fix .th-acts .th-act { padding: 9px 10px; font-size: 0.84rem; }
 /* In the phone app its ⚙️ button floats over the top right of the page: the trip Select bar sticks below it. */
 .th-selbar.native { top: 58px; }
+
+/* v160: Amazon Pay top-ups waiting for their purchase (walletprompt.js) */
+.wp-card { border-color: rgba(245, 183, 10, 0.55); }
+.wp-row { display: grid; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
+.wp-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.wp-acts .scope-pill { margin: 0; }

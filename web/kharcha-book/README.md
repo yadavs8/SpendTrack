@@ -562,7 +562,16 @@ On some Android phones, tapping **Save** in an entry's edit form (for example �
 ## Pop-ups always in front (v159)
 On some Android phones a pop-up ("Save this?", the trip spend choices) was drawn behind the page, so Save or Move to Personal could not be reached. `toplayer.js` now moves every pop-up that is on screen into a native `<dialog>` opened with `showModal()`, the browser's top layer, which nothing on the page can cover whatever its CSS. Pop-ups keep their own look and buttons; Escape or the back gesture closes the newest one. Browsers without `<dialog>` are unaffected.
 
-## Trip fixes, done the safe way (v160, new APK for trip mode)
+## Amazon Pay orders no longer slip through (v160, new APK for the notification)
+A card payment "on AMAZON PAY WALL" only loads the Amazon Pay balance, so it is not spending; the Blinkit / Amazon
+order it paid for is, and Amazon's own message about it (an email) usually never reached the phone. Now:
+- **Phone:** 10 minutes after such a top-up, if no Amazon Pay purchase was logged, a notification asks
+  "₹2,089.90 went into Amazon Pay. What did you buy?" with **Blinkit / Amazon / Other**.
+- **Form:** shop and the **full order amount** (part may come from the balance: the 18 Nov Blinkit order was ₹2,294,
+  the card paid ₹2,089.90). Logs "👛 Amazon Pay · <shop>", which counts as spending; the top-up still does not.
+- **Home** shows a card for top-ups of the last 3 days still waiting; the **Wallet** page lists all of the last 30
+  days, with "Kept in wallet" for money that stays in the balance.
+## Trip fixes, done the safe way (v162, new APK for trip mode)
 - **Back to the pop-ups that worked (v155).** The pop-up changes of v156–v159 are undone: on some Android phones they cut the "Save this?" box down to its title or drew it behind the page.
 - **Fix a trip spend right in the list.** Tap a spend in the trip's Day by day list: 👤 Personal, 🏠 Family, 🗑️ Delete and Cancel open just under it. No pop-up; a move happens at once and **Undo** puts it back. **☑️ Select** → Personal / Family / Delete also works at once with Undo (only a friend's spend from the trip link still asks before deleting).
 - **Trip mode stops filing things that are not trip spends** (phone app, new APK): a credit card bill (CRED, "credit card bill"), a payment of ₹25,000 or more (a fixed deposit, rent, a transfer), subscriptions and bills (Claude, Netflix, recharges, insurance, EMI...), and payees you have filed as Personal / Family twice or more are asked about ("Personal / Family / Trip?") instead of going to the trip by themselves. Everything else still goes to the trip.
