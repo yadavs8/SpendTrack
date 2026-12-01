@@ -870,6 +870,28 @@
     byPersonCard.appendChild(byPersonList);
     app.appendChild(byPersonCard);
 
+    // Pairwise "For what" Breakdown
+    var pairsCard = el('div', 'card');
+    var pairsHeading = el('h2', null, 'Why you owe / get back');
+    pairsHeading.style.margin = '0 0 10px';
+    pairsHeading.style.fontSize = '1rem';
+    pairsCard.appendChild(pairsHeading);
+    var pairsList = el('ul', 'list');
+    pairsCard.appendChild(pairsList);
+    app.appendChild(pairsCard);
+
+    // Category Breakdown & Filter
+    var catCard = el('div', 'card');
+    var catHead = el('div'); catHead.style.display = 'flex'; catHead.style.justifyContent = 'space-between'; catHead.style.alignItems = 'center'; catHead.style.marginBottom = '10px';
+    var catHeading = el('h2', null, 'Spending by category');
+    catHeading.style.margin = '0'; catHeading.style.fontSize = '1rem';
+    var catClearBtn = el('button', 'btn-ghost-sm', 'Show all'); catClearBtn.hidden = true;
+    catHead.appendChild(catHeading); catHead.appendChild(catClearBtn);
+    catCard.appendChild(catHead);
+    var catBox = el('div', 'chip-box');
+    catCard.appendChild(catBox);
+    app.appendChild(catCard);
+
     // All Itemized Expenses
     var listCard = el('div', 'card');
     var listHeading = el('h2', null, 'All expenses');
@@ -880,12 +902,30 @@
     listCard.appendChild(listEl);
     app.appendChild(listCard);
 
-    // Add Expense Card with Split Selector
+    // Add Expense Card with Category + Date + Split Selector
     var addCard = el('div', 'card');
     var addHeading = el('h2', null, '+ Add your expense');
     addHeading.style.margin = '0 0 12px';
     addHeading.style.fontSize = '1rem';
     addCard.appendChild(addHeading);
+
+    var activeCatFilter = '';
+    var selectedAddCat = 'food';
+    var addCatField = el('div', 'field');
+    addCatField.appendChild(el('label', null, 'Category'));
+    var addCatChips = el('div', 'chip-box');
+    addCatField.appendChild(addCatChips);
+    function renderAddCatChips() {
+      var KL = window.KharchaLedger;
+      var cats = (KL && KL.TRIP_SPLIT_CATS) ? KL.TRIP_SPLIT_CATS : [{ key: 'food', short: 'Food', emoji: '🍔' }, { key: 'stay', short: 'Stay', emoji: '🏨' }, { key: 'travel', short: 'Travel', emoji: '🚗' }, { key: 'fuel', short: 'Fuel', emoji: '⛽' }, { key: 'beverages', short: 'Drinks', emoji: '🍻' }, { key: 'activities', short: 'Activities', emoji: '🎟️' }, { key: 'shopping', short: 'Shopping', emoji: '🛍️' }, { key: 'other', short: 'Other', emoji: '📦' }];
+      addCatChips.innerHTML = '';
+      cats.forEach(function (c) {
+        var ch = el('span', 'chip' + (selectedAddCat === c.key ? ' active' : ''), c.emoji + ' ' + c.short);
+        ch.addEventListener('click', function () { selectedAddCat = c.key; renderAddCatChips(); });
+        addCatChips.appendChild(ch);
+      });
+    }
+    renderAddCatChips();
 
     var amtField = el('div', 'field');
     amtField.appendChild(el('label', null, 'Amount (₹)'));
@@ -894,8 +934,13 @@
 
     var descField = el('div', 'field');
     descField.appendChild(el('label', null, 'What was it?'));
-    var descInput = el('input'); descInput.maxLength = 80; descInput.placeholder = 'e.g. Lunch, Taxi, Hotel share';
+    var descInput = el('input'); descInput.maxLength = 68; descInput.placeholder = 'e.g. Lunch, Taxi, Hotel share';
     descField.appendChild(descInput);
+
+    var dateField = el('div', 'field');
+    dateField.appendChild(el('label', null, 'Date (optional)'));
+    var dateInput = el('input'); dateInput.type = 'date'; dateInput.value = new Date().toISOString().slice(0, 10);
+    dateField.appendChild(dateInput);
 
     var splitField = el('div', 'field');
     var splitHead = el('div');
@@ -915,8 +960,10 @@
 
     var addErr = el('p', 'err'); addErr.hidden = true;
     var addBtn = el('button', 'primary', 'Add expense');
+    addCard.appendChild(addCatField);
     addCard.appendChild(amtField);
     addCard.appendChild(descField);
+    addCard.appendChild(dateField);
     addCard.appendChild(splitField);
     addCard.appendChild(addErr);
     addCard.appendChild(addBtn);
@@ -1312,27 +1359,77 @@
           });
         }
 
-        // Render All Expenses
-        listEl.innerHTML = '';
-        if (!items.length) {
-          listEl.appendChild(el('li', 'empty', 'No expenses yet -- be the first to add one.'));
+        // Render Pairwise "For what" Breakdown
+        pairsList.innerHTML = '';
+        if (!settlement || !settlement.pairs || !settlement.pairs.length) {
+          pairsList.appendChild(el('li', 'empty', 'No pairwise balances pending.'));
         } else {
-          items.forEach(function (e) {
+          settlement.pairs.forEach(function (pr) {
+            var li = el('li', 'row');
+            li.style.flexDirection = 'column';
+            var topR = el('div'); topR.style.display = 'flex'; topR.style.justifyContent = 'space-between';
+            topR.appendChild(el('strong', null, pr.from + ' → ' + pr.to));
+            topR.appendChild(el('strong', null, money(pr.amount)));
+            li.appendChild(topR);
+            var reasons = (pr.items || []).slice(0, 5).map(function (it) {
+              return (it.kind === 'offset' ? '(-) ' : '(+) ') + (KL && KL.tripItemLabel ? KL.tripItemLabel(it.label) : it.label) + ' ' + money(it.amount);
+            }).join(' · ');
+            if (reasons) li.appendChild(el('span', 'row-meta', reasons));
+            pairsList.appendChild(li);
+          });
+        }
+
+        // Render Category Breakdown & Filter
+        catBox.innerHTML = '';
+        catClearBtn.hidden = !activeCatFilter;
+        catClearBtn.onclick = function () { activeCatFilter = ''; refresh(); };
+        if (KL && KL.tripSplitCategoriesSummary) {
+          var cs = KL.tripSplitCategoriesSummary(nonSettlementItems);
+          cs.list.forEach(function (c) {
+            if (!c.count && activeCatFilter !== c.key) return;
+            var chip = el('span', 'chip' + (activeCatFilter === c.key ? ' active' : ''), c.emoji + ' ' + c.short + ' · ' + money(c.total));
+            chip.addEventListener('click', function () {
+              activeCatFilter = (activeCatFilter === c.key) ? '' : c.key;
+              refresh();
+            });
+            catBox.appendChild(chip);
+          });
+        }
+        if (!catBox.firstChild) catBox.appendChild(el('span', 'row-meta', 'Add categorized expenses to see breakdown.'));
+
+        // Render All Expenses (filtered by category if selected)
+        listEl.innerHTML = '';
+        var visibleItems = activeCatFilter ? items.filter(function (e) {
+          return !isTripSettlementEntry(e) && KL && KL.tripSplitCategory && KL.tripSplitCategory(e.description).key === activeCatFilter;
+        }) : items;
+        listHeading.textContent = activeCatFilter ? ('Expenses · ' + (KL.tripSplitCategory('[' + activeCatFilter + ']').short)) : 'All expenses';
+        if (!visibleItems.length) {
+          listEl.appendChild(el('li', 'empty', activeCatFilter ? 'No expenses in this category.' : 'No expenses yet -- be the first to add one.'));
+        } else {
+          visibleItems.forEach(function (e) {
             var row = el('li', 'row');
             var l = el('div', 'row-l');
-            l.appendChild(el('span', 'row-desc', e.description));
+            var cleanTitle = (KL && KL.tripItemLabel && !isTripSettlementEntry(e)) ? KL.tripItemLabel(e.description) : e.description;
+            l.appendChild(el('span', 'row-desc', cleanTitle));
             var metaText = e.added_by_name + ' · ' + new Date(e.spent_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
             l.appendChild(el('span', 'row-meta', metaText));
 
+            var badgesRow = el('div'); badgesRow.style.display = 'flex'; badgesRow.style.flexWrap = 'wrap'; badgesRow.style.gap = '4px';
             if (isTripSettlementEntry(e)) {
               var sBadge = el('span', 'tag-split', '🤝 Settlement');
               sBadge.style.background = 'rgba(16, 185, 129, 0.15)';
               sBadge.style.color = '#059669';
-              l.appendChild(sBadge);
-            } else if (Array.isArray(e.split_among) && e.split_among.length) {
-              var splitTag = el('span', 'tag-split', '👥 Split: ' + e.split_among.join(', '));
-              l.appendChild(splitTag);
+              badgesRow.appendChild(sBadge);
+            } else {
+              if (KL && KL.tripSplitCategory) {
+                var ct = KL.tripSplitCategory(e.description);
+                badgesRow.appendChild(el('span', 'tag-split', ct.emoji + ' ' + ct.short));
+              }
+              if (Array.isArray(e.split_among) && e.split_among.length) {
+                badgesRow.appendChild(el('span', 'tag-split', '👥 Split: ' + e.split_among.join(', ')));
+              }
             }
+            if (badgesRow.firstChild) l.appendChild(badgesRow);
 
             row.appendChild(l);
             row.appendChild(el('span', 'row-amt', money(e.amount)));
@@ -1355,9 +1452,13 @@
       var isSubset = Array.isArray(selectedSplitNames) && selectedSplitNames.length > 0 && selectedSplitNames.length < knownParticipants.length;
       var splitPayload = isSubset ? selectedSplitNames : null;
 
+      var KLadd = window.KharchaLedger;
+      var taggedDesc = (KLadd && KLadd.applyTripCategoryTag) ? KLadd.applyTripCategoryTag(desc, selectedAddCat, 80) : desc;
+      var spentIso = (dateInput && dateInput.value) ? new Date(dateInput.value + 'T12:00:00').toISOString() : null;
       sb.rpc('trip_add_expense', {
         p_invite_token: token, p_guest_token: membership.guest_token,
-        p_amount: amt, p_description: desc,
+        p_amount: amt, p_description: taggedDesc,
+        p_spent_at: spentIso,
         p_split_among: splitPayload
       }).then(function (res) {
         if (res.error) throw res.error;
