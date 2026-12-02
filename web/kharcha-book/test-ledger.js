@@ -327,6 +327,7 @@ t('bank balance is read from SMS text', () => {
   assert.strictEqual(L.parseAvlBalance('Rs 500 debited. Avl Bal Rs 12,345.67. Not you? Call'), 12345.67);
   assert.strictEqual(L.parseAvlBalance('Available balance: INR 3181.66'), 3181.66);
   assert.strictEqual(L.parseAvlBalance('A/c XX749 debited. Avl bal:Rs.99'), 99);
+  assert.strictEqual(L.parseAvlBalance('Ac XX0096 Credited with Rs.57295.00 thru NEFT . Aval Bal 1395264.66 CR Helpline 18001800-PNB'), 1395264.66);   // v171: PNB spells it Aval
   assert.strictEqual(L.parseAvlBalance('Bal: Rs 250.00 on 11-Oct'), 250);
   assert.strictEqual(L.parseAvlBalance('INR 1,261.50 spent on ICICI Bank Card XX1014. Avl Limit: INR 57,133.55'), null);
   assert.strictEqual(L.parseAvlBalance('ICICI Bank Acct XX602 debited for Rs 5000.00; SANJEEV YADAV credited.'), null);
