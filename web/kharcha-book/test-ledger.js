@@ -550,6 +550,42 @@ t('v155: Amazon Pay top-ups waiting for their purchase (real history, 18 Nov)', 
   assert.deepStrictEqual(L.waitingTopups(rows, T('2026-11-18T12:10:00')).map((e) => e.id), []);
 });
 
+t('v166: person-wise view of a trip (paid, shares, own dues, who pays whom)', () => {
+  const people = ['Me', 'Vinay', 'Bijoy', 'Rahul', 'Sumanth'];
+  const exp = [
+    { id: 'a', label: 'Airbnb', amount: 50000, payer: 'Me' },                                   // everyone: 10,000 each
+    { id: 'b', label: 'Petrol', amount: 2500, payer: 'Vinay' },                                 // everyone: 500 each
+    { id: 'c', label: 'Delhi room', amount: 3000, payer: 'Vinay', splitAmong: ['Vinay', 'Bijoy', 'Rahul'] },
+    { id: 'd', label: 'Flight EMI', amount: 18263, payer: 'Me', splitAmong: ['Rahul'] },       // only Rahul's
+    { id: 'e', label: 'Kerala dues', amount: 4142, payer: 'Me', splitAmong: ['Rahul'] },
+    { id: 's', label: '🤝 Settlement: Sumanth paid Me [Settlement]', amount: 1000, payer: 'Sumanth', payee: 'Me', splitAmong: ['Me'], isSettlement: true }
+  ];
+  const r = L.tripPersonView(exp, people, 'Me', 'Rahul');
+  assert.strictEqual(r.name, 'Rahul');
+  assert.strictEqual(r.paid, 0);
+  assert.strictEqual(r.share, 10000 + 500 + 1000 + 18263 + 4142);
+  assert.strictEqual(r.net, -(10000 + 500 + 1000 + 18263 + 4142));
+  assert.deepStrictEqual(r.ownItems.map(x => x.label), ['Flight EMI', 'Kerala dues']);
+  assert.deepStrictEqual(r.shareItems.map(x => [x.label, x.myShare, x.payer, x.everyone]), [['Airbnb', 10000, 'Me', true], ['Petrol', 500, 'Vinay', true], ['Delhi room', 1000, 'Vinay', false]]);
+  const owed = r.pays.reduce((s, p) => s + p.amount, 0);
+  assert.strictEqual(Math.round(owed * 100), Math.round(-r.net * 100));   // what Rahul pays settles him exactly
+
+  const v = L.tripPersonView(exp, people, 'Me', 'Vinay');
+  assert.deepStrictEqual(v.paidItems.map(x => [x.label, x.splitWith.length, x.perHead]), [['Petrol', 5, 500], ['Delhi room', 3, 1000]]);
+  assert.strictEqual(v.net, 2500 + 3000 - (10000 + 500 + 1000));
+
+  const me = L.tripPersonView(exp, people, 'Me', 'Me');
+  assert.strictEqual(me.paidItems.length, 3);
+  assert.strictEqual(me.settled.length, 1);               // Sumanth's ₹1,000 to Me
+  const back = me.gets.reduce((s, g) => s + g.amount, 0);
+  assert.strictEqual(Math.round(back * 100), Math.round(me.net * 100));
+  // nobody pays themselves, and every payment in someone's view is the same payment in the other person's view
+  people.forEach(n => {
+    const pv = L.tripPersonView(exp, people, 'Me', n);
+    pv.pays.forEach(p => { assert.notStrictEqual(p.to, n); assert.ok(L.tripPersonView(exp, people, 'Me', p.to).gets.some(g => g.from === n && g.amount === p.amount)); });
+  });
+});
+
 console.log(n + ' tests passed');
 
 

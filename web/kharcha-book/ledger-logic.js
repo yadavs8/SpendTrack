@@ -358,6 +358,47 @@
     return { people: people, transfers: transfers, pairs: pairs, settlements: settlements };
   }
 
+  /* v166: one person's side of a shared trip, for the person-wise view (same rules as tripSettlement):
+       paid    - the spends they paid, with who each was shared between and the share per head
+       shares  - the spends others paid that they are part of, and their share of each
+       own     - spends that are only theirs (split to them alone), e.g. a ticket you booked for them
+       pays / gets - the fewest payments that settle the trip, as far as they are concerned
+       settled - settle-up payments already made by or to them */
+  function tripPersonView(expenses, participants, ownerCanonical, person) {
+    var res = tripSettlement(expenses, participants, ownerCanonical);
+    var names = res.people.map(function (x) { return x.name; });
+    var owner = ownerCanonical || (names.indexOf('Me') >= 0 ? 'Me' : 'Sanjeev Yadav');
+    function canon(n) { return canonicalTripParticipant(n, owner); }
+    var me = canon(person);
+    var out = { name: me, paid: 0, share: 0, net: 0, paidItems: [], shareItems: [], ownItems: [], pays: [], gets: [], settled: [] };
+    var row = res.people.filter(function (x) { return x.name === me; })[0];
+    if (row) { out.paid = row.paid; out.share = row.share; out.net = row.net; }
+    (expenses || []).forEach(function (e) {
+      var pz = toPaise(e.amount);
+      if (!(pz > 0) || isTripSettlement(e)) return;
+      var payer = canon(e.payer) || names[0];
+      var raw = Array.isArray(e.splitAmong) ? e.splitAmong.map(canon).filter(Boolean) : [];
+      var withs = [];
+      raw.forEach(function (x) { if (names.indexOf(x) >= 0 && withs.indexOf(x) < 0) withs.push(x); });
+      var everyone = !withs.length;
+      if (everyone) withs = names.slice();
+      var parts = splitPaise(pz, withs.length), idx = withs.indexOf(me);
+      var item = { id: e.id, label: e.label || 'Expense', amount: pz / 100, ts: e.ts || null, payer: payer,
+        splitWith: withs, everyone: everyone, perHead: parts[0] / 100, myShare: idx >= 0 ? parts[idx] / 100 : 0 };
+      if (payer === me) out.paidItems.push(item);
+      if (idx >= 0 && withs.length === 1 && payer !== me) out.ownItems.push(item);
+      else if (idx >= 0 && payer !== me) out.shareItems.push(item);
+    });
+    res.transfers.forEach(function (t) {
+      if (t.from === me) out.pays.push({ to: t.to, amount: t.amount });
+      if (t.to === me) out.gets.push({ from: t.from, amount: t.amount });
+    });
+    res.settlements.forEach(function (st) { if (st.from === me || st.to === me) out.settled.push(st); });
+    var byTs = function (a, b) { return (a.ts || 0) - (b.ts || 0); };
+    out.paidItems.sort(byTs); out.shareItems.sort(byTs); out.ownItems.sort(byTs);
+    return out;
+  }
+
   function upiPayLink(vpa, name, amount, note) {
     if (!vpa) return '';
     return 'upi://pay?pa=' + encodeURIComponent(vpa.trim()) + '&pn=' + encodeURIComponent(name || 'SpendTrack') +
@@ -1985,7 +2026,7 @@
     findDuplicates: findDuplicates, autoTransferPairs: autoTransferPairs, parseCardLimit: parseCardLimit, cardState: cardState, seedRules: seedRules,
     upcomingRules: upcomingRules, parseOwn: parseOwn, defaultOwn: defaultOwn, cardFor: cardFor, ownAccountFor: ownAccountFor, transferCandidates: transferCandidates, autoOwnTransfers: autoOwnTransfers, orphanTransfers: orphanTransfers, isOwnName: isOwnName, sourceAccountFromRaw: sourceAccountFromRaw,
     parseRules: parseRules, defaultRules: defaultRules, matchRule: matchRule, dueRules: dueRules, routeAccount: routeAccount,
-    splitPaise: splitPaise, tripItemLabel: tripItemLabel, tripSettlement: tripSettlement, canonicalTripParticipant: canonicalTripParticipant,
+    splitPaise: splitPaise, tripItemLabel: tripItemLabel, tripSettlement: tripSettlement, tripPersonView: tripPersonView, canonicalTripParticipant: canonicalTripParticipant,
     isTripSettlement: isTripSettlement, parseTripSettlementPayee: parseTripSettlementPayee,
     upiPayLink: upiPayLink, settleMessage: settleMessage, whatsappLink: whatsappLink,
     tripItemCategory: tripItemCategory, tripCategoriesSummary: tripCategoriesSummary, TRIP_CATEGORY_DEFS: TRIP_CATEGORY_DEFS, TRIP_SPLIT_CATS: TRIP_SPLIT_CATS, parseExplicitTripCategory: parseExplicitTripCategory, tripSplitCategory: tripSplitCategory, tripSplitCategoriesSummary: tripSplitCategoriesSummary, applyTripCategoryTag: applyTripCategoryTag, extractTripName: extractTripName,

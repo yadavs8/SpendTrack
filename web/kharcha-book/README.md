@@ -588,3 +588,10 @@ order it paid for is, and Amazon's own message about it (an email) usually never
 - **In the app**, tapping a spend on a trip now offers **✏️ Edit** next to Personal / Family / Delete. Your own spend is changed with Undo and the friends' copy follows; a friend's spend is changed for everyone.
 - Needs `../../supabase/kharcha_trip_v4_edit_spends.sql`: `trip_update_my_expense` / `trip_delete_my_expense` only touch a spend added with the caller's own trip-link membership (and never a settle-up), and a policy lets the trip owner update spends on their own trips.
 - **v165:** tapping a friend's spend in the trip's **More trip tools** list opened only "Delete this trip expense?". It now opens **✏️ <name>'s spend** with the amount and what it was for to change (for everyone), plus 🗑️ Delete and Cancel.
+
+## People-first trip page (v166)
+- **💸 Who pays whom** is the first thing on the trip, in the app and on the friends' link: every payment that settles the trip, with Pay / Ask / Settled.
+- **👥 People**: one tile per person (paid, gets back / owes). Tap a person to see where they spent (and who each spend was shared with, and how much each), their share of everyone else's spends, what is **only for them** (e.g. Rahul's flight EMI and old Kerala dues, shown separately), whom they pay and what is already settled.
+- Calmer page: the trip calendar (app) and All expenses / Spending by category / Why you owe (link) fold away until tapped; the old "Balances & shares" list is replaced by the People tiles; "Get the trip app" moves to the bottom. The banner shows your real share instead of total ÷ people.
+- **Fix:** the trip link worked out the group from the friend list baked into the link and the browser, so an old link that still named a removed friend split shared spends 6 ways. It now uses the trip's members from the server plus the organiser, the same group as the app.
+- Logic: `tripPersonView` in `ledger-logic.js` (same rules as `tripSettlement`; tests in `test-ledger.js`).
