@@ -1138,3 +1138,8 @@ html.theme-fade, html.theme-fade body, html.theme-fade *, html.theme-fade *::bef
 .wp-row { display: grid; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
 .wp-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .wp-acts .scope-pill { margin: 0; }
+
+/* v164: edit a trip spend in the list */
+.th-ed { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.th-ed .input { min-width: 0; padding: 9px 10px; font-size: 0.92rem; }
+.th-ed-err { color: var(--danger, #dc2626); }

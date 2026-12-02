@@ -6,7 +6,7 @@
 <title>SpendTrack — Shared Trip</title>
 <meta name="description" content="View and add to a shared trip's spending, no account needed.">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=163">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=164">
 <meta name="theme-color" content="#0284C7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -124,6 +124,15 @@
   .who-av { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-size:.85rem; font-weight:800; }
   .who-n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .who-other { display:block; width:100%; margin-top:10px; padding:10px; border:0; background:transparent; color:var(--accent); font:inherit; font-weight:600; font-size:.9rem; cursor:pointer; }
+  /* v164: edit / delete your own spends on the trip link */
+  .row-acts { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; }
+  .btn-mini { border:1px solid var(--line); background:var(--bg); color:var(--ink); border-radius:8px; padding:5px 10px; font:inherit; font-size:0.78rem; font-weight:600; cursor:pointer; }
+  .btn-mini.danger { color:var(--danger); }
+  .btn-mini.primary-mini { background:var(--accent); border-color:var(--accent); color:#fff; padding:7px 16px; }
+  .btn-mini:disabled { opacity:.5; }
+  .edit-row { display:block; }
+  .edit-f { display:grid; gap:4px; padding:4px 0; }
+  .edit-f .field { margin-bottom:6px; }
   @keyframes modalPop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
   .modal-title { font-weight:700; font-size:1.2rem; margin:0; }
   .modal-sub { color:var(--muted); font-size:0.88rem; margin:-4px 0 0; }
@@ -137,8 +146,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=163" onerror="void 0"></script>
-<script src="ledger-logic.js?v=163"></script>
-<script src="trip.js?v=163"></script>
+<script src="config.js?v=164" onerror="void 0"></script>
+<script src="ledger-logic.js?v=164"></script>
+<script src="trip.js?v=164"></script>
 </body>
 </html>

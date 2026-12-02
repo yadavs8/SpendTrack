@@ -8,7 +8,7 @@
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function money(v) { return K.money(Math.round(v * 100) / 100); }
-  var ui = { trip: null, tools: false, sel: null, open: null };
+  var ui = { trip: null, tools: false, sel: null, open: null, editing: null };
   var dayF = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   var shortF = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
 
@@ -106,7 +106,7 @@
     render();
   }
   function closeTrip() {
-    ui.trip = null; ui.tools = false; ui.sel = null; ui.open = null;
+    ui.trip = null; ui.tools = false; ui.sel = null; ui.open = null; ui.editing = null;
     if (tripBack && window.KharchaBack) { var f = tripBack; tripBack = null; window.KharchaBack.done(f); }
     render(); window.scrollTo({ top: 0 });
   }
@@ -426,7 +426,7 @@
         } else {
           if (ui.open === e.id) r.classList.add('open');
           r.setAttribute('aria-expanded', ui.open === e.id ? 'true' : 'false');
-          r.addEventListener('click', function () { ui.open = ui.open === e.id ? null : e.id; render(); });
+          r.addEventListener('click', function () { ui.open = ui.open === e.id ? null : e.id; ui.editing = null; render(); });
         }
         day.appendChild(r);
         if (!selecting && ui.open === e.id) day.appendChild(fixRow(trip, e, who));
@@ -448,16 +448,18 @@
   function fixRow(trip, e, who) {
     var api = K.tripsApi, movable = api.canMove ? api.canMove(e) : !e.isGuestEntry;
     var box = el('div', 'th-fix');
-    box.appendChild(el('div', 'th-fix-q', (who === 'Me' ? 'You paid' : who + ' paid') + ' on ' + dayF.format(new Date(e.ts)) + '. Not part of ' + trip + '?' + (movable ? ' Move it out of the trip (you can undo):' : ' A friend added it from the trip link, so it can only be deleted.')));
+    if (ui.editing === e.id && api.editSpend) return editBox(trip, e, box);
+    box.appendChild(el('div', 'th-fix-q', (who === 'Me' ? 'You paid' : who + ' paid') + ' on ' + dayF.format(new Date(e.ts)) + '.' + (movable ? ' Change it, or move it out of ' + trip + ' (you can undo):' : ' A friend added it from the trip link: you can change it or delete it for everyone.')));
     var acts = el('div', 'th-acts');
-    function btn(txt, cls, fn, selfConfirm) {
+    function btn(txt, cls, fn, selfConfirm, keepOpen) {
       var b = el('button', 'th-act ' + cls, txt); b.type = 'button';
       if (selfConfirm) b.setAttribute('data-self-confirm', '');   // Undo covers it; no extra pop-up
-      b.addEventListener('click', function (ev) { ev.stopPropagation(); ui.open = null; fn(); });
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); if (!keepOpen) ui.open = null; fn(); });
       acts.appendChild(b);
     }
+    if (api.editSpend) btn('✏️ Edit', 'primary', function () { ui.editing = e.id; render(); }, true, true);
     if (movable && api.moveSpends) {
-      btn('👤 Personal', 'primary', function () { api.moveSpends([e], 'personal'); }, true);
+      btn('👤 Personal', '', function () { api.moveSpends([e], 'personal'); }, true);
       btn('🏠 Family', '', function () { api.moveSpends([e], 'family'); }, true);
     }
     btn('🗑️ Delete', 'danger', function () { api.deleteSpend(e); }, !e.isGuestEntry);   // a friend's spend cannot be undone: that one still asks
@@ -465,6 +467,29 @@
     box.appendChild(acts);
     return box;
   }
+  // v164: change a trip spend's amount or what it was for, right in the list
+  function editBox(trip, e, box) {
+    var api = K.tripsApi;
+    box.appendChild(el('div', 'th-fix-q', e.isGuestEntry ? 'Change this spend for everyone on the trip:' : 'Change this spend (you can undo):'));
+    var amt = el('input', 'input th-ed-amt'); amt.type = 'number'; amt.inputMode = 'decimal'; amt.step = '0.01'; amt.min = '0'; amt.value = Number(e.amount);
+    var lab = el('input', 'input th-ed-lab'); lab.maxLength = 60; lab.value = label(e.desc) || '';
+    [amt, lab].forEach(function (i) { i.addEventListener('click', function (ev) { ev.stopPropagation(); }); });
+    var row = el('div', 'th-ed'); row.appendChild(amt); row.appendChild(lab); box.appendChild(row);
+    var err = el('div', 'th-fix-q th-ed-err'); err.hidden = true; box.appendChild(err);
+    var acts = el('div', 'th-acts');
+    var save = el('button', 'th-act primary', 'Save'); save.type = 'button'; save.setAttribute('data-self-confirm', '');
+    var cancel = el('button', 'th-act ghost', 'Cancel'); cancel.type = 'button'; cancel.setAttribute('data-self-confirm', '');
+    save.addEventListener('click', function (ev) {
+      ev.stopPropagation(); err.hidden = true; save.disabled = true;
+      api.editSpend(e, amt.value, lab.value).then(function () { ui.editing = null; ui.open = null; render(); })
+        .catch(function (x) { err.textContent = (x && x.message) || 'Could not save. Try again.'; err.hidden = false; save.disabled = false; });
+    });
+    cancel.addEventListener('click', function (ev) { ev.stopPropagation(); ui.editing = null; render(); });
+    acts.appendChild(save); acts.appendChild(cancel); box.appendChild(acts);
+    setTimeout(function () { try { amt.focus(); } catch (x) {} }, 30);
+    return box;
+  }
+
   function selectBar(trip, items, picked) {
     var api = K.tripsApi, bar = el('div', 'th-selbar' + (window.KharchaNative ? ' native' : ''));
     var list = items.filter(function (e) { return picked[e.id]; });
@@ -506,6 +531,7 @@
     if (ui.trip && K.tripsApi.list().indexOf(ui.trip) < 0) ui.trip = null;
     // v157: the app re-renders often (each background refresh). Rebuilding the page every time replaced the
     // buttons under your finger, so a tap that landed mid-rebuild did nothing. Swap only when something changed.
+    if (ui.editing && root.querySelector('.th-ed input') && ui.trip) return;   // v164: don't redraw over an open edit
     var fresh = el('div');
     if (ui.trip) renderTrip(fresh, ui.trip); else renderList(fresh);
     var html = fresh.innerHTML;
