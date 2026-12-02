@@ -6310,6 +6310,37 @@
     // Personal or Family. It leaves the friends' shared ledger too, so the split is worked out again. Undo puts it back.
     // A friend's spend from the trip link is not yours to move; those can only be deleted.
     canMove: function (e) { return !!e && !e.isGuestEntry && !e.synthetic && !!e.id; },
+    // v164: correct a trip spend's amount or what it was for. Yours: the entry is updated (trip, who paid and the split
+    // stay) and the friends' copy is brought in line. A friend's from the trip link: updated for everyone. Undo for yours.
+    editSpend: function (e, amount, label) {
+      var amt = Math.round(Number(amount) * 100) / 100, lab = String(label || '').replace(/\s+/g, ' ').trim();
+      if (!e || !(amt > 0) || !lab) return Promise.reject(new Error('Enter an amount and what it was for.'));
+      var KL = window.KharchaLedger, tn = extractTripNameFromDesc(e.desc);
+      if (e.isGuestEntry) {
+        if (!sb || !e.tripExpenseId) return Promise.reject(new Error('Sign in to change a friend\'s spend.'));
+        var catKey = KL && KL.tripSplitCategory ? KL.tripSplitCategory(e.desc).key : null;
+        var d = catKey && KL.applyTripCategoryTag ? KL.applyTripCategoryTag(lab, catKey, 80) : lab.slice(0, 80);
+        return sb.from('trip_expenses').update({ amount: amt, description: d }).eq('id', e.tripExpenseId).select('id').then(function (res) {
+          if (res.error || !res.data || !res.data.length) throw res.error || new Error('Could not change it. Try again.');
+          if (tn) fetchGuestTripEntries(tn, true);
+          toast('Changed for everyone on the trip');
+        });
+      }
+      // keep the trip prefix and the [Paid by] / [Split] tags; the label gets what room is left (entries are 50 characters at most)
+      var head = (String(e.desc).match(/^[✈\u{2708}\u{FE0F}\u{1F6EB}\u{1F6EC}]+\s*[^:\[]+:\s*/u) || ['✈️ ' + (tn || 'Trip') + ': '])[0];
+      var tails = (String(e.desc).match(/\[(?:paid\s+by|split)\s*:?[^\]]*\]/gi) || []).join(' ');
+      var room = 50 - head.length - (tails ? tails.length + 1 : 0);
+      var nd = (head + lab.slice(0, Math.max(8, room)) + (tails ? ' ' + tails : '')).trim();
+      var old = { amount: e.amount, desc: e.desc, ts: e.ts, method: e.method };
+      return store.update(e.id, { amount: amt, desc: nd, spent_at: new Date(e.ts).toISOString() }).then(function () {
+        if (tn) backfillTripExpensesToShared(tn);   // the friends' copy follows (old row out, new row in)
+        render();
+        toast('Changed to ' + money(amt), function () {
+          store.update(e.id, { amount: old.amount, desc: old.desc, spent_at: new Date(old.ts).toISOString(), method: old.method || null })
+            .then(function () { if (tn) backfillTripExpensesToShared(tn); render(); toast('Restored'); }, function () { toast('Could not undo. Try again.'); });
+        });
+      });
+    },
     moveSpends: function (list, scope) {
       var items = (list || []).filter(tripsApi.canMove);
       if (!items.length) { toast('Friends\' spends from the trip link can only be deleted.'); return Promise.resolve(); }

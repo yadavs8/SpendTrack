@@ -1117,7 +1117,89 @@
       updateSplitSummary();
     }
 
+    function editRow(e) {
+      var KLe = window.KharchaLedger;
+      var li = el('li', 'row edit-row');
+      var f = el('div', 'edit-f');
+      f.appendChild(el('b', null, 'Edit your spend'));
+      var a = el('input'); a.type = 'number'; a.inputMode = 'decimal'; a.min = '0'; a.step = '0.01'; a.value = Number(e.amount);
+      var d = el('input'); d.maxLength = 70;
+      d.value = (KLe && KLe.tripItemLabel) ? KLe.tripItemLabel(e.description) : e.description;
+      var dt = el('input'); dt.type = 'date';
+      var sd = new Date(e.spent_at); dt.value = sd.getFullYear() + '-' + String(sd.getMonth() + 1).padStart(2, '0') + '-' + String(sd.getDate()).padStart(2, '0');
+      function field(label, input) { var w = el('div', 'field'); w.appendChild(el('label', null, label)); w.appendChild(input); return w; }
+      f.appendChild(field('Amount (₹)', a)); f.appendChild(field('What for', d)); f.appendChild(field('Date', dt));
+      // category
+      var cat = (KLe && KLe.tripSplitCategory) ? KLe.tripSplitCategory(e.description).key : 'other';
+      var cats = (KLe && KLe.TRIP_SPLIT_CATS) || [];
+      if (cats.length) {
+        var cb = el('div', 'chip-box');
+        var drawCats = function () {
+          cb.innerHTML = '';
+          cats.forEach(function (c) {
+            var ch = el('span', 'chip' + (cat === c.key ? ' active' : ''), c.emoji + ' ' + c.short);
+            ch.addEventListener('click', function () { cat = c.key; drawCats(); });
+            cb.appendChild(ch);
+          });
+        };
+        drawCats(); f.appendChild(field('Category', cb));
+      }
+      // who it is split between (everyone, or the people ticked)
+      var people = knownParticipants.slice();
+      var picked = Array.isArray(e.split_among) && e.split_among.length ? e.split_among.slice() : null;
+      var sbx = el('div', 'chip-box');
+      var drawSplit = function () {
+        sbx.innerHTML = '';
+        var all = el('span', 'chip' + (!picked ? ' active' : ''), 'Everyone');
+        all.addEventListener('click', function () { picked = null; drawSplit(); });
+        sbx.appendChild(all);
+        people.forEach(function (n) {
+          var on = picked && picked.some(function (x) { return x.toLowerCase() === n.toLowerCase(); });
+          var ch = el('span', 'chip' + (on ? ' active' : ''), n);
+          ch.addEventListener('click', function () {
+            var cur = picked ? picked.slice() : people.slice();
+            cur = cur.some(function (x) { return x.toLowerCase() === n.toLowerCase(); }) ? cur.filter(function (x) { return x.toLowerCase() !== n.toLowerCase(); }) : cur.concat([n]);
+            picked = (!cur.length || cur.length === people.length) ? null : cur;
+            drawSplit();
+          });
+          sbx.appendChild(ch);
+        });
+      };
+      if (people.length) { drawSplit(); f.appendChild(field('Split between', sbx)); }
+      var err = el('p', 'err'); err.hidden = true; f.appendChild(err);
+      var btns = el('div', 'row-acts');
+      var save = el('button', 'btn-mini primary-mini', 'Save'); save.type = 'button';
+      var cancel = el('button', 'btn-mini', 'Cancel'); cancel.type = 'button';
+      save.addEventListener('click', function () {
+        var amt = parseFloat(String(a.value || '').replace(/,/g, ''));
+        var desc = d.value.trim();
+        if (!amt || amt <= 0) { err.textContent = 'Enter an amount greater than zero.'; err.hidden = false; return; }
+        if (!desc) { err.textContent = 'Add a short description.'; err.hidden = false; return; }
+        save.disabled = true; err.hidden = true;
+        var tagged = (KLe && KLe.applyTripCategoryTag) ? KLe.applyTripCategoryTag(desc, cat, 80) : desc;
+        sb.rpc('trip_update_my_expense', {
+          p_invite_token: token, p_guest_token: membership.guest_token, p_expense_id: e.id,
+          p_amount: amt, p_description: tagged,
+          p_spent_at: dt.value ? new Date(dt.value + 'T12:00:00').toISOString() : null,
+          p_split_among: picked || []
+        }).then(function (res) {
+          if (res.error) throw res.error;
+          editingId = null; refresh();
+        }).catch(function (x) { err.textContent = (x && x.message) || 'Could not save. Try again.'; err.hidden = false; save.disabled = false; });
+      });
+      cancel.addEventListener('click', function () { editingId = null; refresh(); });
+      btns.appendChild(save); btns.appendChild(cancel);
+      f.appendChild(btns);
+      li.appendChild(f);
+      setTimeout(function () { try { a.focus(); } catch (x) {} }, 30);
+      return li;
+    }
+
+    // v164: a friend can edit or delete the spends they added. While one is being edited the list is not redrawn
+    // (the 20 s refresh would otherwise wipe what they are typing).
+    var editingId = null, confirmDeleteId = null;
     function refresh() {
+      if (editingId) return;
       syncMemberUpis();
       sb.rpc('trip_summary', { p_invite_token: token }).then(function (res) {
         if (res.error || !res.data || !res.data.length) throw res.error || new Error('no data');
@@ -1505,6 +1587,31 @@
 
             row.appendChild(l);
             row.appendChild(el('span', 'row-amt', money(e.amount)));
+            var mine = !isTripSettlementEntry(e) && e.member_id && myName &&
+              canonicalTripName(e.added_by_name || '').toLowerCase() === canonicalTripName(myName).toLowerCase();
+            if (mine) {
+              var acts = el('div', 'row-acts');
+              if (confirmDeleteId === e.id) {
+                acts.appendChild(el('span', 'row-meta', 'Delete this spend?'));
+                var yes = el('button', 'btn-mini danger', 'Yes, delete'); yes.type = 'button';
+                var no = el('button', 'btn-mini', 'No'); no.type = 'button';
+                yes.addEventListener('click', function () {
+                  yes.disabled = true;
+                  sb.rpc('trip_delete_my_expense', { p_invite_token: token, p_guest_token: membership.guest_token, p_expense_id: e.id })
+                    .then(function (res) { if (res.error) throw res.error; confirmDeleteId = null; refresh(); })
+                    .catch(function (err) { alert((err && err.message) || 'Could not delete. Try again.'); yes.disabled = false; });
+                });
+                no.addEventListener('click', function () { confirmDeleteId = null; refresh(); });
+                acts.appendChild(yes); acts.appendChild(no);
+              } else {
+                var eb = el('button', 'btn-mini', '✏️ Edit'); eb.type = 'button';
+                var db = el('button', 'btn-mini danger', '🗑️ Delete'); db.type = 'button';
+                eb.addEventListener('click', function () { confirmDeleteId = null; editingId = e.id; listEl.replaceChild(editRow(e), row); });
+                db.addEventListener('click', function () { confirmDeleteId = e.id; refresh(); });
+                acts.appendChild(eb); acts.appendChild(db);
+              }
+              l.appendChild(acts);
+            }
             listEl.appendChild(row);
           });
         }

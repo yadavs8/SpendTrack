@@ -1,8 +1,8 @@
 // Caches the app shell so it opens offline. Supabase calls are never cached.
 // Network first, revalidating with the server (no browser HTTP-cache shortcut), so a new deploy is what
 // opens next time -- on the main app and on installed trip apps alike, with nothing to reinstall.
-var CACHE = 'kharcha-shell-v163';
-var SHELL = ['./', './index.html', './styles.css?v=163', './modern.css?v=163', './glow.css?v=163', './wings.js?v=163', './modern.js?v=163', './pull.js?v=163', './insights.js?v=163', './card.js?v=163', './trips-home.js?v=163', './autopilot.js?v=163', './radar.js?v=163', './tax.js?v=163', './walletprompt.js?v=163', './kitchen.js?v=163', './safety.js?v=163', './smart.js?v=163', './phone.js?v=163', './ledger-logic.js?v=163', './app.js?v=163', './config.js?v=163', './manifest.webmanifest', './icon-192.png?v=163', './logo-mark.png?v=163', './icon-512.png?v=163', './trip.html', './trip.js?v=163'];
+var CACHE = 'kharcha-shell-v164';
+var SHELL = ['./', './index.html', './styles.css?v=164', './modern.css?v=164', './glow.css?v=164', './wings.js?v=164', './modern.js?v=164', './pull.js?v=164', './insights.js?v=164', './card.js?v=164', './trips-home.js?v=164', './autopilot.js?v=164', './radar.js?v=164', './tax.js?v=164', './walletprompt.js?v=164', './kitchen.js?v=164', './safety.js?v=164', './smart.js?v=164', './phone.js?v=164', './ledger-logic.js?v=164', './app.js?v=164', './config.js?v=164', './manifest.webmanifest', './icon-192.png?v=164', './logo-mark.png?v=164', './icon-512.png?v=164', './trip.html', './trip.js?v=164'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });

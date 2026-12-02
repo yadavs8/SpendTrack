@@ -582,3 +582,8 @@ order it paid for is, and Amazon's own message about it (an email) usually never
 - Friends opening the trip link no longer type their name: they see **Who are you?** with a button for each person on the trip (the people who have joined, plus the friends you added in the app) and tap theirs. They are in straight away, with their own spends and balance, even on a new phone.
 - **Someone else? Type your name** is still there for anyone not on the list; typing a listed name also gets them in.
 - Needs `../../supabase/kharcha_trip_v3_pick_your_name.sql` (adds `trip_member_names` and `trip_join_as`; `trip_join` is unchanged). Anyone with the link can pick any listed name, like a shared Splitwise group: the link is the group's secret.
+
+## Edit a trip spend (v164)
+- **On the trip link** each friend sees **✏️ Edit** and **🗑️ Delete** on the spends *they* added (not on anyone else's). Edit changes the amount, what it was for, the date, the category and who it is split between; Delete asks "Delete this spend? Yes / No" right in the list.
+- **In the app**, tapping a spend on a trip now offers **✏️ Edit** next to Personal / Family / Delete. Your own spend is changed with Undo and the friends' copy follows; a friend's spend is changed for everyone.
+- Needs `../../supabase/kharcha_trip_v4_edit_spends.sql`: `trip_update_my_expense` / `trip_delete_my_expense` only touch a spend added with the caller's own trip-link membership (and never a settle-up), and a policy lets the trip owner update spends on their own trips.
