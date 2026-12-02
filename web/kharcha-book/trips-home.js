@@ -285,6 +285,8 @@
     });
   }
 
+  function settleMode() { try { return localStorage.getItem('kharcha_settle_mode') === 'direct' ? 'direct' : 'fewest'; } catch (e) { return 'fewest'; } }
+  function setSettleMode(m) { try { localStorage.setItem('kharcha_settle_mode', m); } catch (e) {} }
   function renderTrip(root, trip) {
     var api = K.tripsApi, st = tripStats(trip), s = st.s;
     var back = el('button', 'th-back', '‹ All trips'); back.type = 'button';
@@ -301,12 +303,29 @@
     // v166: who pays whom first -- every payment that settles the trip, with Pay / Ask / Settled
     var wc = el('section', 'th-card th-who');
     var wh = el('div', 'th-card-h'); wh.appendChild(el('b', null, '💸 Who pays whom')); wc.appendChild(wh);
-    if (!(s.transfers || []).length) wc.appendChild(el('p', 'th-muted', 'Everyone is square. 🎉'));
-    (s.transfers || []).forEach(function (x) {
+    // v167: fewest payments (default), or each person pays everyone they owe directly (netted per pair)
+    var direct = settleMode() === 'direct';
+    var sw = el('div', 'th-seg');
+    [['fewest', 'Fewest payments'], ['direct', 'Pay each person directly']].forEach(function (o) {
+      var b = el('button', 'th-seg-b' + ((direct ? 'direct' : 'fewest') === o[0] ? ' on' : ''), o[1]); b.type = 'button';
+      b.addEventListener('click', function () { setSettleMode(o[0]); render(); });
+      sw.appendChild(b);
+    });
+    wc.appendChild(sw);
+    var payList = direct ? (s.pairs || []).map(function (x) { return { from: x.from, to: x.to, amount: x.amount, items: x.items }; }) : (s.transfers || []);
+    wc.appendChild(el('p', 'th-muted th-seg-note', direct ? 'Everyone pays each person they owe, after netting what the two owe each other. More payments, each easy to follow.' : 'The fewest payments that settle everyone. Amounts per person are the same either way.'));
+    if (!payList.length) wc.appendChild(el('p', 'th-muted', 'Everyone is square. 🎉'));
+    payList.forEach(function (x) {
       var row = el('div', 'th-tr th-tr-act' + (x.from === 'Me' || x.to === 'Me' ? ' mine' : ''));
       var who = el('span', 'th-tr-t');
       who.appendChild(el('b', null, (x.from === 'Me' ? 'You' : x.from) + ' → ' + (x.to === 'Me' ? 'you' : x.to)));
       who.appendChild(el('span', 'th-tr-amt', money(Math.round(x.amount * 100) / 100)));
+      if (direct && x.items && x.items.length) {   // what it is for (+ what the other owes back)
+        var KLi = window.KharchaLedger;
+        who.appendChild(el('small', 'th-tr-why', x.items.slice(0, 4).map(function (it) {
+          return (it.kind === 'offset' ? '− ' : '') + (KLi && KLi.tripItemLabel ? KLi.tripItemLabel(it.label) : it.label) + ' ' + money(Math.round(it.amount * 100) / 100);
+        }).join(' · ') + (x.items.length > 4 ? ' · +' + (x.items.length - 4) + ' more' : '')));
+      }
       row.appendChild(who);
       var acts2 = el('span', 'th-tr-btns');
       function btn2(txt, cls, fn) { var b = el('button', 'th-tr-b ' + cls, txt); b.type = 'button'; b.addEventListener('click', function (ev) { ev.stopPropagation(); fn(); }); acts2.appendChild(b); }
@@ -496,7 +515,7 @@
         payer: api.payer(e.desc), splitAmong: e.splitAmong || (K.parseTripSplit ? K.parseTripSplit(e.desc) : null),
         isSettlement: settle, payee: settle && KL.parseTripSettlementPayee ? KL.parseTripSettlementPayee(e.desc, 'Me') : null };
     });
-    var v = KL.tripPersonView(mapped, people, 'Me', person);
+    var v = KL.tripPersonView(mapped, people, 'Me', person, { direct: settleMode() === 'direct' });
     var nm = function (n) { return n === 'Me' ? 'You' : n; }, who = nm(v.name);
     var sf = function (ts) { return ts ? shortF.format(new Date(ts)) : ''; };
     var head = el('div', 'th-pd-h');

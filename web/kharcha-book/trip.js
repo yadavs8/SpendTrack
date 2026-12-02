@@ -928,6 +928,18 @@
     transfersHeading.style.margin = '0 0 10px';
     transfersHeading.style.fontSize = '1rem';
     transfersCard.appendChild(transfersHeading);
+    var settleSwitch = el('div', 'seg'), settleNote = el('p', 'seg-note');
+    transfersCard.appendChild(settleSwitch); transfersCard.appendChild(settleNote);
+    function settleMode() { try { return localStorage.getItem('kharcha_settle_mode') === 'direct' ? 'direct' : 'fewest'; } catch (e) { return 'fewest'; } }
+    function drawSettleSwitch(direct) {
+      settleSwitch.innerHTML = '';
+      [['fewest', 'Fewest payments'], ['direct', 'Pay each person directly']].forEach(function (o) {
+        var b = el('button', 'seg-b' + ((direct ? 'direct' : 'fewest') === o[0] ? ' on' : ''), o[1]); b.type = 'button';
+        b.addEventListener('click', function () { try { localStorage.setItem('kharcha_settle_mode', o[0]); } catch (e) {} refresh(); });
+        settleSwitch.appendChild(b);
+      });
+      settleNote.textContent = direct ? 'Everyone pays each person they owe, after netting what the two owe each other.' : 'The fewest payments that settle everyone. What each person pays in total is the same either way.';
+    }
     var transfersList = el('ul', 'list');
     transfersCard.appendChild(transfersList);
     app.appendChild(transfersCard);
@@ -1007,7 +1019,7 @@
         t.addEventListener('click', function () { selectedPerson = p.name; renderPeople(mapped, participants, settlement); });
         peopleGrid.appendChild(t);
       });
-      var v = KLp.tripPersonView(mapped, participants, 'Sanjeev Yadav', selectedPerson);
+      var v = KLp.tripPersonView(mapped, participants, 'Sanjeev Yadav', selectedPerson, { direct: settleMode() === 'direct' });
       var nm = shortName(v.name), lab = function (x) { return KLp.tripItemLabel ? KLp.tripItemLabel(x) : x; };
       var dfmt = function (ts) { return ts ? new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''; };
       var head = el('div', 'pd-head');
@@ -1421,6 +1433,10 @@
           settlement = KL.tripSettlement(mapped, participants, 'Sanjeev Yadav');
         }
 
+        // v167: fewest payments (default) or each person pays everyone they owe directly (netted per pair)
+        var direct = settleMode() === 'direct';
+        var payRows = settlement ? (direct ? settlement.pairs : settlement.transfers) || [] : [];
+        drawSettleSwitch(direct);
         renderPeople(mapped, participants, settlement);
 
         // Render Personal Standing Card
@@ -1438,7 +1454,7 @@
               box.appendChild(el('p', 'settle-headline', '🔴 You owe ' + money(netOwe) + ' in total'));
               box.appendChild(el('p', 'settle-sub', 'Your fair share: ' + money(myPerson.share) + ' · You paid: ' + money(myPerson.paid)));
 
-              var myDebts = settlement.transfers.filter(function (t) {
+              var myDebts = payRows.filter(function (t) {
                 return canonicalTripName(t.from).toLowerCase() === myCanonical.toLowerCase();
               });
               if (myDebts.length) {
@@ -1453,7 +1469,7 @@
                   dRow.style.padding = '6px 0';
                   dRow.style.borderTop = '1px solid rgba(0,0,0,0.06)';
 
-                  var dText = el('span', null, 'Pay ' + t.to + ': ' + money(t.amount));
+                  var dText = el('span', null, 'Pay ' + shortName(t.to) + ': ' + money(t.amount));
                   dText.style.fontWeight = '600';
                   dText.style.fontSize = '0.92rem';
                   dRow.appendChild(dText);
@@ -1500,7 +1516,7 @@
               box.appendChild(el('p', 'settle-headline', '🟢 You get back ' + money(myPerson.net)));
               box.appendChild(el('p', 'settle-sub', 'You paid: ' + money(myPerson.paid) + ' · Your share: ' + money(myPerson.share)));
 
-              var owedToMe = settlement.transfers.filter(function (t) {
+              var owedToMe = payRows.filter(function (t) {
                 return canonicalTripName(t.to).toLowerCase() === myCanonical.toLowerCase();
               });
               if (owedToMe.length) {
@@ -1515,7 +1531,7 @@
                   oRow.style.padding = '6px 0';
                   oRow.style.borderTop = '1px solid rgba(0,0,0,0.06)';
 
-                  var oText = el('span', null, t.from + ' owes you: ' + money(t.amount));
+                  var oText = el('span', null, shortName(t.from) + ' owes you: ' + money(t.amount));
                   oText.style.fontWeight = '600';
                   oText.style.fontSize = '0.92rem';
                   oRow.appendChild(oText);
@@ -1560,12 +1576,18 @@
 
         // Render Who Owes Whom (Transfers)
         transfersList.innerHTML = '';
-        if (!settlement || !settlement.transfers || !settlement.transfers.length) {
+        if (!payRows.length) {
           transfersList.appendChild(el('li', 'empty', 'Everyone is all squared up! 🎉'));
         } else {
-          settlement.transfers.forEach(function (t) {
+          payRows.forEach(function (t) {
             var row = el('li', 'transfer-item');
             var who = el('div');
+            if (direct && t.items && t.items.length) {   // what it is for (minus what the other owes back)
+              var why = el('small', 'transfer-why', t.items.slice(0, 4).map(function (it) {
+                return (it.kind === 'offset' ? '− ' : '') + (KL && KL.tripItemLabel ? KL.tripItemLabel(it.label) : it.label) + ' ' + money(it.amount);
+              }).join(' · ') + (t.items.length > 4 ? ' · +' + (t.items.length - 4) + ' more' : ''));
+              setTimeout(function () { who.appendChild(why); }, 0);
+            }
             var fName = el('span', 'transfer-who', shortName(t.from));
             var arrow = el('span', 'transfer-arrow', '➔');
             var tName = el('span', 'transfer-who', shortName(t.to));

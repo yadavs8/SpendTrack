@@ -595,3 +595,6 @@ order it paid for is, and Amazon's own message about it (an email) usually never
 - Calmer page: the trip calendar (app) and All expenses / Spending by category / Why you owe (link) fold away until tapped; the old "Balances & shares" list is replaced by the People tiles; "Get the trip app" moves to the bottom. The banner shows your real share instead of total ÷ people.
 - **Fix:** the trip link worked out the group from the friend list baked into the link and the browser, so an old link that still named a removed friend split shared spends 6 ways. It now uses the trip's members from the server plus the organiser, the same group as the app.
 - Logic: `tripPersonView` in `ledger-logic.js` (same rules as `tripSettlement`; tests in `test-ledger.js`).
+
+## Pay each person directly (v167)
+**💸 Who pays whom** (app and trip link) has a switch: **Fewest payments** (default: the fewest transfers that settle everyone) or **Pay each person directly** (everyone pays each person they owe, after netting what the two owe each other; each row lists what it is for). What each person pays or gets in total is the same either way. The choice is remembered on the device; the People breakdown and "You owe / you get back" follow it. Logic: `tripSettlement(...).pairs`, `tripPersonView(..., { direct: true })`.

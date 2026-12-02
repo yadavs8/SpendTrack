@@ -1166,3 +1166,10 @@ html.theme-fade, html.theme-fade body, html.theme-fade *, html.theme-fade *::bef
 .th-pd-a { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .th-fold .th-card-h.tap { cursor: pointer; margin-bottom: 0; } .th-fold.open .th-card-h.tap { margin-bottom: 8px; }
 body.privacy .th-tr-amt, body.privacy .th-pd-a, body.privacy .th-pd-net, body.privacy .th-pd-stats b { filter: blur(7px); }
+
+/* v167: fewest payments / pay each person directly */
+.th-seg { display: flex; gap: 4px; padding: 3px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.th-seg-b { flex: 1; border: 0; border-radius: 9px; padding: 7px 6px; background: transparent; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.th-seg-b.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.th-seg-note { margin: 0 0 6px; font-size: 0.76rem; }
+.th-tr-why { color: var(--muted); font-size: 0.72rem; line-height: 1.35; }

@@ -627,6 +627,7 @@
       perPersonShare: perPersonShare,
       balances: balances,
       transfers: settled ? settled.transfers : [],
+      pairs: settled ? settled.pairs : [],   // v167: each pair netted (A owes B for what), for "pay each person directly"
       meEntries: meEntries,
       paidByMe: paidByMe,
       friendEntries: friendEntries,
