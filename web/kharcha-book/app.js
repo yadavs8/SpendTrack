@@ -2528,24 +2528,25 @@
   function personLabel(n) { return n === 'Me' ? 'You' : n; }
   function possessive(n) { return n === 'Me' ? 'your' : n + '’s'; }
 
+  // v170: a settle-up payment is money changing hands between friends, not a spend -- it goes only into the
+  // shared trip ledger (trip_owner_add_settlement), never into daily_expenses. The friend who paid is the row's
+  // member, so the trip link and this app both read it as "paid by them". (Before v170 this crashed on save.)
   function recordTripSettlement(tripName, from, to, amount, note) {
-    var normFrom = isOwnerTripName(from) ? 'Me' : from;
-    var normTo = isOwnerTripName(to) ? 'Me' : to;
-    var payerTag = (normFrom === 'Me') ? '' : ' [Paid by ' + normFrom + ']';
-    var noteSuffix = note ? ' (' + note + ')' : '';
-    var desc = '✈️ ' + tripName + ': 🤝 Settlement: ' + normFrom + ' paid ' + normTo + noteSuffix + payerTag + ' [Split: ' + normTo + '] [Settlement]';
-    var entry = {
-      id: newId(),
-      ts: Date.now(),
-      amount: Number(amount),
-      desc: desc,
-      category: 'Other'
-    };
-    state.entries.push(entry);
-    saveEntries();
-    mirrorOwnerTripExpense(tripName, entry.amount, cleanScopePrefix(entry.desc), new Date(entry.ts).toISOString(), entry.id, [normTo]);
-    render();
-    toast('Settlement of ' + money(amount) + ' recorded! Balances updated.');
+    var normFrom = isOwnerTripName(from) ? 'Sanjeev' : String(from || '').trim();
+    var normTo = isOwnerTripName(to) ? 'Sanjeev' : String(to || '').trim();
+    if (!sb) return Promise.reject(new Error('You are offline.'));
+    return ensureTripRow(tripName).then(function (trip) {
+      if (!trip) throw new Error('Could not find this trip online.');
+      return sb.rpc('trip_owner_add_settlement', { p_trip_id: trip.id, p_from: normFrom, p_to: normTo, p_amount: Number(amount), p_note: note || null });
+    }).then(function (res) {
+      if (res && res.error) throw res.error;
+      var row = res && res.data;
+      fetchGuestTripEntries(tripName, true);   // pull the new row in, then redraw the balances
+      toast(money(Number(amount)) + ' from ' + personLabel(isOwnerTripName(from) ? 'Me' : from) + ' recorded. Balances updated.', row && row.id ? function () {
+        sb.from('trip_expenses').delete().eq('id', row.id).then(function () { fetchGuestTripEntries(tripName, true); toast('Removed'); }, function () {});
+      } : null);
+      return row;
+    });
   }
 
   function showTripSettlementModal(tripName, from, to, defaultAmount) {
@@ -2554,10 +2555,11 @@
 
     var backdrop = el('div', 'modal-backdrop');
     backdrop.id = 'trip-settle-modal';
-    var box = el('div', 'modal-box');
+    var box = el('div', 'modal-card');   // v170: the app's styled modal (it was an unstyled modal-box)
+    backdrop.style.zIndex = '100400';
 
-    var title = el('h2', 'modal-title', '🤝 Record Settlement');
-    var sub = el('p', 'modal-sub', personLabel(from) + ' paid ' + personLabel(to) + ' for ' + tripName);
+    var title = el('h3', null, '🤝 Record a payment');
+    var sub = el('p', 'modal-intro', personLabel(from) + ' paid ' + personLabel(to).replace(/^You$/, 'you') + '. Enter what was paid; part of it is fine, the rest stays owed.');
 
     var amtField = el('div', 'field');
     var amtLabel = el('label', null, 'Amount Paid (₹)');
@@ -2575,12 +2577,14 @@
     noteField.appendChild(noteLabel);
     noteField.appendChild(noteInput);
 
-    var btnRow = el('div', 'modal-btn-row');
-    var btnSave = el('button', 'btn-primary', '✅ Save & Update Balance');
-    btnSave.style.flex = '1';
-    var btnCancel = el('button', 'btn-secondary', 'Cancel');
-    btnRow.appendChild(btnSave);
+    var btnRow = el('div', 'modal-foot');
+    var btnSave = el('button', 'primary', '✅ Save payment');
+    btnSave.type = 'button';
+    btnSave.setAttribute('data-self-confirm', '');   // this box is the question; no second "Save this?"
+        var btnCancel = el('button', 'ghost', 'Cancel');
+    btnCancel.type = 'button';
     btnRow.appendChild(btnCancel);
+    btnRow.appendChild(btnSave);
 
     btnCancel.addEventListener('click', function () { backdrop.remove(); });
     backdrop.addEventListener('click', function (ev) { if (ev.target === backdrop) backdrop.remove(); });
@@ -2592,8 +2596,13 @@
         amtInput.focus();
         return;
       }
-      recordTripSettlement(tripName, from, to, amt, noteInput.value.trim());
-      backdrop.remove();
+      btnSave.disabled = true; btnSave.textContent = 'Saving…';
+      recordTripSettlement(tripName, from, to, amt, noteInput.value.trim()).then(function () {
+        backdrop.remove();
+      }, function (err) {
+        btnSave.disabled = false; btnSave.textContent = '✅ Save payment';
+        alert('Could not save: ' + ((err && err.message) || 'check your connection and try again.'));
+      });
     });
 
     box.appendChild(title);
@@ -5400,7 +5409,7 @@
       }, function () {});
       return sb.rpc('trip_summary', { p_invite_token: trip.invite_token }).then(function (res) {
         if (res.error || !res.data || !res.data.length) { if (!refresh || !res.error) { var was0 = (tripGuestEntriesCache[tripName] || []).length; tripGuestEntriesCache[tripName] = []; if (refresh && was0) render(); } return; }
-        var guestRows = (res.data[0].expenses || []).filter(function (e) { return e.member_id; });
+        var guestRows = (res.data[0].expenses || []).filter(function (e) { return e.member_id || isTripSettlementEntry({ desc: e.description }); });   // v170: + settle-up rows you recorded (they live only here)
         var synth = guestRows.map(function (e) {
           return {
             id: 'guest:' + tripName + ':' + e.id,
