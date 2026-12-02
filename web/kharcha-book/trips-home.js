@@ -301,7 +301,6 @@
     var meBal = (s.balances || []).filter(function (b) { return b.name === 'Me'; })[0];
     if (people.length > 1 && s.totalSpent && meBal) hb.appendChild(el('span', 'th-share', 'Your share ' + money(Math.round(meBal.share))));
     root.appendChild(hb);
-    root.appendChild(spentCard(s, people));
     // v166: who pays whom -- every payment that settles the trip, with Pay / Ask / Settled
     var wc = el('section', 'th-card th-who');
     var wh = el('div', 'th-card-h'); wh.appendChild(el('b', null, '💸 Who pays whom')); wc.appendChild(wh);
@@ -317,10 +316,22 @@
     var payList = direct ? (s.pairs || []).map(function (x) { return { from: x.from, to: x.to, amount: x.amount, items: x.items }; }) : (s.transfers || []);
     wc.appendChild(el('p', 'th-muted th-seg-note', direct ? 'Everyone pays each person they owe, after netting what the two owe each other. More payments, each easy to follow.' : 'The fewest payments that settle everyone. Amounts per person are the same either way.'));
     if (!payList.length) wc.appendChild(el('p', 'th-muted', 'Everyone is square. 🎉'));
+    // v169: grouped by payer -- "Rahul pays ₹X in total", then to whom; biggest payer first
+    var outBy = {};
+    payList.forEach(function (x) { outBy[x.from] = (outBy[x.from] || 0) + Math.round(x.amount * 100); });
+    payList = payList.slice().sort(function (a, b) { return (outBy[b.from] - outBy[a.from]) || (b.amount - a.amount); });
+    var lastFrom = null;
     payList.forEach(function (x) {
+      if (x.from !== lastFrom) {
+        lastFrom = x.from;
+        var gh = el('div', 'th-pay-h');
+        gh.appendChild(el('b', null, (x.from === 'Me' ? 'You pay' : x.from + ' pays')));
+        gh.appendChild(el('b', 'owe', money(outBy[x.from] / 100) + ' in total'));
+        wc.appendChild(gh);
+      }
       var row = el('div', 'th-tr th-tr-act' + (x.from === 'Me' || x.to === 'Me' ? ' mine' : ''));
       var who = el('span', 'th-tr-t');
-      who.appendChild(el('b', null, (x.from === 'Me' ? 'You' : x.from) + ' → ' + (x.to === 'Me' ? 'you' : x.to)));
+      who.appendChild(el('b', null, '→ ' + (x.to === 'Me' ? 'you' : x.to)));
       who.appendChild(el('span', 'th-tr-amt', money(Math.round(x.amount * 100) / 100)));
       if (direct && x.items && x.items.length) {   // what it is for (+ what the other owes back)
         var KLi = window.KharchaLedger;
@@ -336,7 +347,14 @@
       if (api.settle) btn2('✓ Settled', 'done', function () { api.settle(trip, x.from, x.to, x.amount); });
       row.appendChild(acts2); wc.appendChild(row);
     });
+    (s.balances || []).filter(function (b) { return payList.length && !payList.some(function (x) { return x.from === b.name; }); }).forEach(function (b) {
+      var nh = el('div', 'th-pay-h th-pay-none');
+      nh.appendChild(el('b', null, (b.name === 'Me' ? 'You pay' : b.name + ' pays') + ' nobody'));
+      nh.appendChild(el('b', b.net > 0.5 ? 'get' : '', b.net > 0.5 ? 'gets back ' + money(Math.round(b.net * 100) / 100) : 'square'));
+      wc.appendChild(nh);
+    });
     root.appendChild(wc);
+    root.appendChild(spentCard(s, people));
 
 
     // actions

@@ -6,7 +6,7 @@
 <title>SpendTrack — Shared Trip</title>
 <meta name="description" content="View and add to a shared trip's spending, no account needed.">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=168">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=169">
 <meta name="theme-color" content="#0284C7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -179,6 +179,12 @@
   .spent-il { display:grid; min-width:0; } .spent-il span { font-size:.86rem; font-weight:600; } .spent-il small { color:var(--muted); font-size:.72rem; }
   .spent-i b { white-space:nowrap; font-size:.86rem; }
   .spent-more { margin:6px 0 0 44px; border:0; background:transparent; color:var(--accent); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; padding:0; }
+  /* v169: who pays whom, grouped by payer */
+  .pay-group-h { display:flex; justify-content:space-between; gap:10px; padding:12px 0 4px; border-top:1px solid var(--line); list-style:none; font-size:.95rem; }
+  .pay-group-h:first-child { border-top:0; padding-top:2px; }
+  .pay-none { padding:8px 0; }
+  .pay-row { padding-left:12px; }
+  .pay-row .pay-from { display:none; }
   @keyframes modalPop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
   .modal-title { font-weight:700; font-size:1.2rem; margin:0; }
   .modal-sub { color:var(--muted); font-size:0.88rem; margin:-4px 0 0; }
@@ -192,8 +198,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=168" onerror="void 0"></script>
-<script src="ledger-logic.js?v=168"></script>
-<script src="trip.js?v=168"></script>
+<script src="config.js?v=169" onerror="void 0"></script>
+<script src="ledger-logic.js?v=169"></script>
+<script src="trip.js?v=169"></script>
 </body>
 </html>

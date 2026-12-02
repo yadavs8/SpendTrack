@@ -1200,7 +1200,7 @@
     brand.innerHTML = 'Powered by SpendTrack';
     // v166: a calmer page -- who pays whom on top, then your standing, people and adding a spend; the long lists fold away
     transfersHeading.textContent = '💸 Who pays whom';
-    [spentCard, transfersCard, summaryCard, personalCard, peopleCard, addCard, listCard, catCard, pairsCard].forEach(function (c) { app.appendChild(c); });
+    [transfersCard, spentCard, summaryCard, personalCard, peopleCard, addCard, listCard, catCard, pairsCard].forEach(function (c) { app.appendChild(c); });
     if (tripBanner) app.appendChild(tripBanner);   // "get the trip app" goes to the bottom, out of the way
     byPersonCard.hidden = true;   // replaced by the People tiles
     function fold(card, heading, open) {
@@ -1625,8 +1625,20 @@
         if (!payRows.length) {
           transfersList.appendChild(el('li', 'empty', 'Everyone is all squared up! 🎉'));
         } else {
-          payRows.forEach(function (t) {
-            var row = el('li', 'transfer-item');
+          // v169: grouped by payer -- "Rahul pays ₹X in total", then to whom; biggest payer first
+          var outBy = {};
+          payRows.forEach(function (t) { outBy[t.from] = (outBy[t.from] || 0) + Math.round(t.amount * 100); });
+          var grouped = payRows.slice().sort(function (a, b) { return (outBy[b.from] - outBy[a.from]) || (b.amount - a.amount); });
+          var lastFrom = null;
+          grouped.forEach(function (t) {
+            if (t.from !== lastFrom) {
+              lastFrom = t.from;
+              var gh = el('li', 'pay-group-h');
+              gh.appendChild(el('b', null, shortName(t.from) + (myCanonical && canonicalTripName(t.from).toLowerCase() === myCanonical.toLowerCase() ? ' (you)' : '') + ' pays'));
+              gh.appendChild(el('b', 'neg', money(outBy[t.from] / 100) + ' in total'));
+              transfersList.appendChild(gh);
+            }
+            var row = el('li', 'transfer-item pay-row');
             var who = el('div');
             if (direct && t.items && t.items.length) {   // what it is for (minus what the other owes back)
               var why = el('small', 'transfer-why', t.items.slice(0, 4).map(function (it) {
@@ -1634,8 +1646,8 @@
               }).join(' · ') + (t.items.length > 4 ? ' · +' + (t.items.length - 4) + ' more' : ''));
               setTimeout(function () { who.appendChild(why); }, 0);
             }
-            var fName = el('span', 'transfer-who', shortName(t.from));
-            var arrow = el('span', 'transfer-arrow', '➔');
+            var fName = el('span', 'transfer-who pay-from', shortName(t.from));
+            var arrow = el('span', 'transfer-arrow', '→');
             var tName = el('span', 'transfer-who', shortName(t.to));
             who.appendChild(fName); who.appendChild(arrow); who.appendChild(tName);
             row.appendChild(who);
@@ -1670,6 +1682,15 @@
             }
             row.appendChild(rRight);
             transfersList.appendChild(row);
+          });
+        }
+
+        if (settlement && payRows.length) {
+          settlement.people.filter(function (p) { return !payRows.some(function (t) { return t.from === p.name; }); }).forEach(function (p) {
+            var li = el('li', 'pay-group-h pay-none');
+            li.appendChild(el('b', null, shortName(p.name) + ' pays nobody'));
+            li.appendChild(el('b', p.net > 0.01 ? 'pos' : 'zero', p.net > 0.01 ? 'gets back ' + money(p.net) : 'square'));
+            transfersList.appendChild(li);
           });
         }
 

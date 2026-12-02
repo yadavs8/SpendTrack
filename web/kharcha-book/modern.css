@@ -1184,3 +1184,10 @@ body.privacy .th-tr-amt, body.privacy .th-pd-a, body.privacy .th-pd-net, body.pr
 .th-sp-i b { white-space: nowrap; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 .th-sp-more { margin: 6px 0 0 44px; padding: 0; border: 0; background: transparent; color: var(--accent, #0284c7); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
 body.privacy .th-sp-i b, body.privacy .th-sp-net, body.privacy .th-sp-ht small { filter: blur(7px); }
+
+/* v169: who pays whom, grouped by payer */
+.th-pay-h { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0 2px; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.th-pay-h .owe { color: var(--danger, #dc2626); } .th-pay-h .get { color: #16a34a; }
+.th-pay-none { padding: 10px 0; }
+.th-who .th-pay-h + .th-tr { border-top: 0; }
+.th-who .th-tr { padding-left: 12px; }
