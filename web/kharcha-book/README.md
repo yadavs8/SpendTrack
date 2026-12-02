@@ -598,3 +598,8 @@ order it paid for is, and Amazon's own message about it (an email) usually never
 
 ## Pay each person directly (v167)
 **💸 Who pays whom** (app and trip link) has a switch: **Fewest payments** (default: the fewest transfers that settle everyone) or **Pay each person directly** (everyone pays each person they owe, after netting what the two owe each other; each row lists what it is for). What each person pays or gets in total is the same either way. The choice is remembered on the device; the People breakdown and "You owe / you get back" follow it. Logic: `tripSettlement(...).pairs`, `tripPersonView(..., { direct: true })`.
+
+## What everyone spent, on top (v168)
+- The trip now opens (app and trip link) with **🧾 What everyone spent**: one block per person (most paid first) with what they paid, their share, gets back / owes, and their spends, each saying who it was split among and how much each ("split among Vinay, Bijoy, Rahul · ₹1,066.67 each", "only for Bijoy"). The first three show; "Show all" opens the rest.
+- **💸 Who pays whom** follows, now **Pay each person directly** by default (so e.g. "Vinay → you ₹9,388.20" shows even though Vinay is owed money overall); **Fewest payments** is one tap away.
+- Long spend names wrap instead of pushing amounts off the screen.

@@ -285,7 +285,8 @@
     });
   }
 
-  function settleMode() { try { return localStorage.getItem('kharcha_settle_mode') === 'direct' ? 'direct' : 'fewest'; } catch (e) { return 'fewest'; } }
+  // v168: "pay each person directly" is the default; fewest payments is one tap away
+  function settleMode() { try { return localStorage.getItem('kharcha_settle_mode') === 'fewest' ? 'fewest' : 'direct'; } catch (e) { return 'direct'; } }
   function setSettleMode(m) { try { localStorage.setItem('kharcha_settle_mode', m); } catch (e) {} }
   function renderTrip(root, trip) {
     var api = K.tripsApi, st = tripStats(trip), s = st.s;
@@ -300,13 +301,14 @@
     var meBal = (s.balances || []).filter(function (b) { return b.name === 'Me'; })[0];
     if (people.length > 1 && s.totalSpent && meBal) hb.appendChild(el('span', 'th-share', 'Your share ' + money(Math.round(meBal.share))));
     root.appendChild(hb);
-    // v166: who pays whom first -- every payment that settles the trip, with Pay / Ask / Settled
+    root.appendChild(spentCard(s, people));
+    // v166: who pays whom -- every payment that settles the trip, with Pay / Ask / Settled
     var wc = el('section', 'th-card th-who');
     var wh = el('div', 'th-card-h'); wh.appendChild(el('b', null, '💸 Who pays whom')); wc.appendChild(wh);
     // v167: fewest payments (default), or each person pays everyone they owe directly (netted per pair)
     var direct = settleMode() === 'direct';
     var sw = el('div', 'th-seg');
-    [['fewest', 'Fewest payments'], ['direct', 'Pay each person directly']].forEach(function (o) {
+    [['direct', 'Pay each person directly'], ['fewest', 'Fewest payments']].forEach(function (o) {
       var b = el('button', 'th-seg-b' + ((direct ? 'direct' : 'fewest') === o[0] ? ' on' : ''), o[1]); b.type = 'button';
       b.addEventListener('click', function () { setSettleMode(o[0]); render(); });
       sw.appendChild(b);
@@ -506,15 +508,53 @@
     return box;
   }
   // v166: one person's side of the trip: where they spent, what they share, what is only theirs, whom they pay
-  function personBreakdown(s, people, person) {
-    var KL = window.KharchaLedger, api = K.tripsApi, box = el('div', 'th-pd');
-    if (!KL || !KL.tripPersonView) return box;
-    var mapped = (s.entries || []).map(function (e) {
+  function tripMapped(s) {
+    var KL = window.KharchaLedger, api = K.tripsApi;
+    return (s.entries || []).map(function (e) {
       var settle = api.isSettlement(e);
       return { id: e.id, label: KL.tripItemLabel ? KL.tripItemLabel(e.desc) : e.desc, amount: e.amount, ts: e.ts,
         payer: api.payer(e.desc), splitAmong: e.splitAmong || (K.parseTripSplit ? K.parseTripSplit(e.desc) : null),
         isSettlement: settle, payee: settle && KL.parseTripSettlementPayee ? KL.parseTripSettlementPayee(e.desc, 'Me') : null };
     });
+  }
+  // v168: What everyone spent -- each person's spends and who each was split among, at the top of the trip
+  function spentCard(s, people) {
+    var KL = window.KharchaLedger, card = el('section', 'th-card th-spent');
+    var h = el('div', 'th-card-h'); h.appendChild(el('b', null, '🧾 What everyone spent')); card.appendChild(h);
+    if (!KL || !KL.tripPersonView) return card;
+    var mapped = tripMapped(s), nm = function (n) { return n === 'Me' ? 'You' : n; };
+    (s.balances || []).slice().sort(function (a, b) { return b.paid - a.paid; }).forEach(function (b) {
+      var v = KL.tripPersonView(mapped, people, 'Me', b.name);
+      var g = el('div', 'th-sp-g');
+      var gh = el('div', 'th-sp-h');
+      gh.appendChild(avatar(b.name));
+      var t = el('div', 'th-sp-ht'); t.appendChild(el('b', null, nm(b.name)));
+      t.appendChild(el('small', null, v.paidItems.length ? 'paid ' + money(v.paid) + ' · ' + v.paidItems.length + (v.paidItems.length === 1 ? ' spend' : ' spends') + ' · share ' + money(Math.round(v.share)) : 'paid nothing yet · share ' + money(Math.round(v.share))));
+      gh.appendChild(t);
+      gh.appendChild(el('span', 'th-sp-net ' + (v.net > 0.5 ? 'get' : v.net < -0.5 ? 'owe' : ''), v.net > 0.5 ? 'gets ' + money(Math.round(v.net)) : v.net < -0.5 ? 'owes ' + money(Math.round(-v.net)) : 'square'));
+      g.appendChild(gh);
+      var all = !!(ui.spentOpen || {})[b.name], items = all ? v.paidItems : v.paidItems.slice(0, 3);
+      items.forEach(function (x) {
+        var r = el('div', 'th-sp-i'), l = el('div', 'th-sp-il');
+        l.appendChild(el('span', null, x.label));
+        var w = x.everyone ? 'split among everyone (' + x.splitWith.length + ')' : x.splitWith.length === 1 ? 'only for ' + nm(x.splitWith[0]) : 'split among ' + x.splitWith.map(nm).join(', ');
+        l.appendChild(el('small', null, (x.ts ? shortF.format(new Date(x.ts)) + ' · ' : '') + w + (x.splitWith.length > 1 ? ' · ' + money(x.perHead) + ' each' : '')));
+        r.appendChild(l); r.appendChild(el('b', null, money(x.amount)));
+        g.appendChild(r);
+      });
+      if (v.paidItems.length > 3) {
+        var more = el('button', 'th-sp-more', all ? 'Show less' : 'Show all ' + v.paidItems.length + ' spends'); more.type = 'button';
+        more.addEventListener('click', function () { ui.spentOpen = ui.spentOpen || {}; ui.spentOpen[b.name] = !all; render(); });
+        g.appendChild(more);
+      }
+      card.appendChild(g);
+    });
+    return card;
+  }
+  function personBreakdown(s, people, person) {
+    var KL = window.KharchaLedger, api = K.tripsApi, box = el('div', 'th-pd');
+    if (!KL || !KL.tripPersonView) return box;
+    var mapped = tripMapped(s);
     var v = KL.tripPersonView(mapped, people, 'Me', person, { direct: settleMode() === 'direct' });
     var nm = function (n) { return n === 'Me' ? 'You' : n; }, who = nm(v.name);
     var sf = function (ts) { return ts ? shortF.format(new Date(ts)) : ''; };

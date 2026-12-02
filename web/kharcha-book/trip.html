@@ -6,7 +6,7 @@
 <title>SpendTrack — Shared Trip</title>
 <meta name="description" content="View and add to a shared trip's spending, no account needed.">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=167">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=168">
 <meta name="theme-color" content="#0284C7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -155,7 +155,7 @@
   .pd-own { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35); border-radius:12px; padding:8px 10px; }
   .pd-line { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed var(--line); }
   .pd-line:last-child { border-bottom:0; }
-  .pd-l { display:grid; min-width:0; } .pd-t { font-weight:600; font-size:.88rem; } .pd-l small { color:var(--muted); font-size:.74rem; }
+  .pd-l { display:grid; min-width:0; overflow-wrap:anywhere; } .pd-t { font-weight:600; font-size:.88rem; } .pd-l small { color:var(--muted); font-size:.74rem; }
   .pd-a { white-space:nowrap; font-size:.9rem; }
   .pd-l .btn-mini { justify-self:start; margin-top:4px; }
   .fold-h { cursor:pointer; user-select:none; }
@@ -167,7 +167,18 @@
   .seg-b { flex:1; border:0; border-radius:9px; padding:7px 6px; background:transparent; color:var(--muted); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
   .seg-b.on { background:var(--surface); color:var(--ink); box-shadow:0 1px 4px rgba(0,0,0,.12); }
   .seg-note { margin:0 0 8px; font-size:.76rem; color:var(--muted); }
-  .transfer-why { display:block; color:var(--muted); font-size:.72rem; line-height:1.35; margin-top:2px; }
+  .transfer-why { display:block; overflow-wrap:anywhere; color:var(--muted); font-size:.72rem; line-height:1.35; margin-top:2px; }
+  /* v168: what everyone spent */
+  .spent-box { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-top:6px; }
+  .spent-box > *, .spent-i, .spent-il { min-width:0; } .spent-il span, .spent-il small, .spent-ht small { overflow-wrap:anywhere; }
+  .spent-g { border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:var(--bg); }
+  .spent-h { display:flex; align-items:center; gap:10px; }
+  .spent-ht { flex:1; display:grid; min-width:0; } .spent-ht small { color:var(--muted); font-size:.74rem; }
+  .spent-net { font-size:.78rem; font-weight:800; white-space:nowrap; }
+  .spent-i { display:flex; justify-content:space-between; gap:10px; padding:7px 0 0 44px; }
+  .spent-il { display:grid; min-width:0; } .spent-il span { font-size:.86rem; font-weight:600; } .spent-il small { color:var(--muted); font-size:.72rem; }
+  .spent-i b { white-space:nowrap; font-size:.86rem; }
+  .spent-more { margin:6px 0 0 44px; border:0; background:transparent; color:var(--accent); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; padding:0; }
   @keyframes modalPop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
   .modal-title { font-weight:700; font-size:1.2rem; margin:0; }
   .modal-sub { color:var(--muted); font-size:0.88rem; margin:-4px 0 0; }
@@ -181,8 +192,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=167" onerror="void 0"></script>
-<script src="ledger-logic.js?v=167"></script>
-<script src="trip.js?v=167"></script>
+<script src="config.js?v=168" onerror="void 0"></script>
+<script src="ledger-logic.js?v=168"></script>
+<script src="trip.js?v=168"></script>
 </body>
 </html>
