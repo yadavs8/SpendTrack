@@ -690,8 +690,8 @@
     return { date: d, days: Math.round((d.getTime() - today.getTime()) / 86400000) };
   }
 
-  /* The balance a bank SMS reports: "Avl Bal Rs 12,345.67", "Available balance: INR 500", "Bal Rs.99". Card limits ("Avl Limit") are not balances. */
-  var AVL_BAL = /\b(?:avl|avail(?:able)?|clear|clr|ledger|total)\.?\s*bal(?:ance)?\.?\s*(?:is|of|:|-|=)?\s*(?:rs\.?|inr|₹)?\s*(-?[\d,]+(?:\.\d{1,2})?)|\bbal(?:ance)?\s*(?:is|:|-|=)\s*(?:rs\.?|inr|₹)\s*(-?[\d,]+(?:\.\d{1,2})?)/i;
+  /* The balance a bank SMS reports: "Avl Bal Rs 12,345.67", "Aval Bal 1395264.66 CR" (PNB), "Available balance: INR 500", "Bal Rs.99". Card limits ("Avl Limit") are not balances. */
+  var AVL_BAL = /\b(?:avl|aval|avail(?:able)?|clear|clr|ledger|total)\.?\s*bal(?:ance)?\.?\s*(?:is|of|:|-|=)?\s*(?:rs\.?|inr|₹)?\s*(-?[\d,]+(?:\.\d{1,2})?)|\bbal(?:ance)?\s*(?:is|:|-|=)\s*(?:rs\.?|inr|₹)\s*(-?[\d,]+(?:\.\d{1,2})?)/i;
   function parseAvlBalance(raw) {
     var t = String(raw || '');
     if (!t || /\b(?:avl|avail(?:able)?)\.?\s*(?:limit|lmt|credit)/i.test(t) && !/bal/i.test(t)) return null;
