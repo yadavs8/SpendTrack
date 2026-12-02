@@ -2083,6 +2083,12 @@
     var foot = el('div', 'modal-foot');
     var cancel = el('button', 'ghost', 'Cancel'); cancel.type = 'button';
     var ok = el('button', 'primary', options.confirmText || 'Save'); ok.type = 'submit';
+    if (options.altText) {   // v164: an extra action, e.g. Delete next to Save
+      var alt = el('button', 'danger', options.altText); alt.type = 'button'; alt.setAttribute('data-self-confirm', '');
+      alt.style.marginRight = 'auto';
+      alt.addEventListener('click', function () { close(); if (options.onAlt) options.onAlt(); });
+      foot.appendChild(alt);
+    }
     foot.appendChild(cancel); foot.appendChild(ok);
     form.appendChild(foot);
     card.appendChild(form);
@@ -7247,17 +7253,25 @@
     b.appendChild(el('span', 'a', money(e.amount)));
 
     b.addEventListener('click', function () {
-      // Not a real daily_expenses row, so the usual edit form has nothing to save against --
-      // offer delete (the thing you'd actually want to do to a friend's entry) instead.
+      // A friend's spend from the trip link (not a daily_expenses row): v164 change it for everyone, or delete it.
       if (e.isGuestEntry) {
-        showConfirmModal({
-          title: 'Delete this trip expense?',
-          message: e.desc.replace(/^✈️ [^:]+:\s*/, '') + ' -- ' + money(e.amount) + '. This removes it for everyone on the trip.',
-          confirmText: 'Delete',
-          isDanger: true,
-          onConfirm: function () {
-            var tripName = extractTripNameFromDesc(e.desc);
-            deleteSharedTripExpense(e.tripExpenseId, tripName);
+        var who = parseTripPayer(e.desc), KLg = window.KharchaLedger;
+        var plain = KLg && KLg.tripItemLabel ? KLg.tripItemLabel(e.desc) : e.desc.replace(/^✈️ [^:]+:\s*/, '');
+        showInputModal({
+          title: '✏️ ' + (who && who !== 'Me' ? who + '\'s spend' : 'Trip spend'),
+          message: 'Change it for everyone on the trip, or delete it.',
+          fields: [{ label: 'Amount (₹)', value: String(e.amount), inputmode: 'decimal' }, { label: 'What for', value: plain }],
+          confirmText: 'Save', altText: '🗑️ Delete',
+          onConfirm: function (v) {
+            tripsApi.editSpend(e, parseAmount(v[0]), v[1]).then(function () { render(); }, function (err) { toast((err && err.message) || 'Could not save. Try again.'); });
+          },
+          onAlt: function () {
+            showConfirmModal({
+              title: 'Delete this trip expense?',
+              message: plain + ' -- ' + money(e.amount) + '. This removes it for everyone on the trip.',
+              confirmText: 'Delete', isDanger: true,
+              onConfirm: function () { deleteSharedTripExpense(e.tripExpenseId, extractTripNameFromDesc(e.desc)); }
+            });
           }
         });
         return;

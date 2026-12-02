@@ -6,7 +6,7 @@
 <title>SpendTrack — Shared Trip</title>
 <meta name="description" content="View and add to a shared trip's spending, no account needed.">
 <link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=164">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=166">
 <meta name="theme-color" content="#0284C7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -133,6 +133,35 @@
   .edit-row { display:block; }
   .edit-f { display:grid; gap:4px; padding:4px 0; }
   .edit-f .field { margin-bottom:6px; }
+  /* v166: people-first trip page */
+  .card-h { margin:0 0 4px; font-size:1rem; }
+  .people-sub { margin:0 0 12px; }
+  .people-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; }
+  .person-tile { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:10px; align-items:center; text-align:left; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--ink); font:inherit; cursor:pointer; }
+  .person-tile .who-av { grid-row:1 / span 2; }
+  .person-tile.on { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); background:var(--accent-soft); }
+  .pt-tx { display:grid; min-width:0; } .pt-tx b { font-size:.92rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pt-tx small { color:var(--muted); font-size:.74rem; }
+  .pt-net { grid-column:2; font-size:.76rem; font-weight:700; }
+  .pos { color:#059669; } .neg { color:var(--danger); } .zero { color:var(--muted); }
+  @media (prefers-color-scheme: dark) { .pos { color:#34D399; } }
+  .person-detail { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+  .pd-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .pd-name { font-size:1.1rem; } .pd-net { font-weight:800; font-size:.95rem; }
+  .pd-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 4px; }
+  .pd-stats > div { background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:8px 10px; display:grid; }
+  .pd-stats small { color:var(--muted); font-size:.74rem; }
+  .pd-sec { margin-top:12px; } .pd-sec h3 { margin:0 0 4px; font-size:.86rem; color:var(--muted); font-weight:700; }
+  .pd-settle { background:var(--accent-soft); border-radius:12px; padding:8px 10px; }
+  .pd-own { background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35); border-radius:12px; padding:8px 10px; }
+  .pd-line { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px dashed var(--line); }
+  .pd-line:last-child { border-bottom:0; }
+  .pd-l { display:grid; min-width:0; } .pd-t { font-weight:600; font-size:.88rem; } .pd-l small { color:var(--muted); font-size:.74rem; }
+  .pd-a { white-space:nowrap; font-size:.9rem; }
+  .pd-l .btn-mini { justify-self:start; margin-top:4px; }
+  .fold-h { cursor:pointer; user-select:none; }
+  .fold-h::after { content:' ▾'; color:var(--muted); font-size:.8em; }
+  .foldable.folded .fold-h::after { content:' ▸'; }
+  .foldable.folded > :not(.fold-h) { display:none !important; }
   @keyframes modalPop { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
   .modal-title { font-weight:700; font-size:1.2rem; margin:0; }
   .modal-sub { color:var(--muted); font-size:0.88rem; margin:-4px 0 0; }
@@ -146,8 +175,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=164" onerror="void 0"></script>
-<script src="ledger-logic.js?v=164"></script>
-<script src="trip.js?v=164"></script>
+<script src="config.js?v=166" onerror="void 0"></script>
+<script src="ledger-logic.js?v=166"></script>
+<script src="trip.js?v=166"></script>
 </body>
 </html>

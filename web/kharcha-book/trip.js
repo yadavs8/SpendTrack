@@ -974,6 +974,103 @@
     listCard.appendChild(listEl);
     app.appendChild(listCard);
 
+    // v166: People -- one tile per person; tap for where they spent, what they share and whom they pay
+    var peopleCard = el('div', 'card people-card');
+    var peopleHeading = el('h2', 'card-h', '👥 People');
+    peopleCard.appendChild(peopleHeading);
+    peopleCard.appendChild(el('p', 'sub people-sub', 'Tap a name to see where they spent, what they share and whom they pay.'));
+    var peopleGrid = el('div', 'people-grid');
+    var personDetail = el('div', 'person-detail');
+    peopleCard.appendChild(peopleGrid); peopleCard.appendChild(personDetail);
+    app.appendChild(peopleCard);
+
+    function shortName(n) { return /sanjeev/i.test(n || '') ? 'Sanjeev' : n; }
+    function renderPeople(mapped, participants, settlement) {
+      var KLp = window.KharchaLedger;
+      peopleGrid.innerHTML = ''; personDetail.innerHTML = '';
+      if (!settlement || !settlement.people || !KLp || !KLp.tripPersonView) { peopleCard.hidden = true; return; }
+      peopleCard.hidden = false;
+      var mine = canonicalTripName(myName || '');
+      if (!selectedPerson || !settlement.people.some(function (p) { return p.name === selectedPerson; })) {
+        selectedPerson = settlement.people.some(function (p) { return p.name === mine; }) ? mine : settlement.people[0].name;
+      }
+      var meFirst = settlement.people.slice().sort(function (a, b) { return (b.name === mine) - (a.name === mine) || b.paid - a.paid; });
+      meFirst.forEach(function (p) {
+        var t = el('button', 'person-tile' + (p.name === selectedPerson ? ' on' : '')); t.type = 'button';
+        var av = el('span', 'who-av', shortName(p.name).split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase());
+        var tx = el('span', 'pt-tx');
+        tx.appendChild(el('b', null, shortName(p.name) + (p.name === mine ? ' (you)' : '')));
+        tx.appendChild(el('small', null, 'Paid ' + money(p.paid)));
+        var st = el('span', 'pt-net ' + (p.net > 0.01 ? 'pos' : p.net < -0.01 ? 'neg' : 'zero'),
+          p.net > 0.01 ? 'gets ' + money(p.net) : p.net < -0.01 ? 'owes ' + money(-p.net) : 'square');
+        t.appendChild(av); t.appendChild(tx); t.appendChild(st);
+        t.addEventListener('click', function () { selectedPerson = p.name; renderPeople(mapped, participants, settlement); });
+        peopleGrid.appendChild(t);
+      });
+      var v = KLp.tripPersonView(mapped, participants, 'Sanjeev Yadav', selectedPerson);
+      var nm = shortName(v.name), lab = function (x) { return KLp.tripItemLabel ? KLp.tripItemLabel(x) : x; };
+      var dfmt = function (ts) { return ts ? new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''; };
+      var head = el('div', 'pd-head');
+      head.appendChild(el('b', 'pd-name', nm + (v.name === mine ? ' (you)' : '')));
+      head.appendChild(el('span', 'pd-net ' + (v.net > 0.01 ? 'pos' : v.net < -0.01 ? 'neg' : 'zero'),
+        v.net > 0.01 ? 'gets back ' + money(v.net) : v.net < -0.01 ? 'owes ' + money(-v.net) : 'all square ✓'));
+      personDetail.appendChild(head);
+      var stats = el('div', 'pd-stats');
+      [['Paid', v.paid], ['Their share', v.share]].forEach(function (x) { var b = el('div'); b.appendChild(el('small', null, x[0])); b.appendChild(el('b', null, money(x[1]))); stats.appendChild(b); });
+      personDetail.appendChild(stats);
+      if (v.pays.length || v.gets.length) {
+        var pw = el('div', 'pd-sec pd-settle');
+        pw.appendChild(el('h3', null, '💸 To settle'));
+        v.pays.forEach(function (x) { pw.appendChild(pdLine(nm + ' pays ' + shortName(x.to), money(x.amount), 'neg')); });
+        v.gets.forEach(function (x) { pw.appendChild(pdLine(shortName(x.from) + ' pays ' + nm, money(x.amount), 'pos')); });
+        personDetail.appendChild(pw);
+      }
+      if (v.ownItems.length) {
+        var ow = el('div', 'pd-sec pd-own');
+        ow.appendChild(el('h3', null, '🎯 Only for ' + nm + ' (' + money(v.ownItems.reduce(function (a, x) { return a + x.amount; }, 0)) + ')'));
+        v.ownItems.forEach(function (x) { ow.appendChild(pdLine(lab(x.label), money(x.amount), '', 'paid by ' + shortName(x.payer) + ' · ' + dfmt(x.ts))); });
+        personDetail.appendChild(ow);
+      }
+      var pd = el('div', 'pd-sec');
+      pd.appendChild(el('h3', null, '🧾 Paid by ' + nm + ' (' + v.paidItems.length + ')'));
+      if (!v.paidItems.length) pd.appendChild(el('p', 'row-meta', 'Nothing yet.'));
+      v.paidItems.forEach(function (x) {
+        var with_ = x.everyone ? 'shared by everyone (' + x.splitWith.length + ')' : x.splitWith.length === 1 ? 'only for ' + shortName(x.splitWith[0]) : 'shared by ' + x.splitWith.map(shortName).join(', ');
+        var ln = pdLine(lab(x.label), money(x.amount), '', dfmt(x.ts) + ' · ' + with_ + (x.splitWith.length > 1 ? ' · ' + money(x.perHead) + ' each' : ''));
+        if (v.name === mine && mine) {   // your own spend: edit it from here (opens it in All expenses)
+          var eb2 = el('button', 'btn-mini', '✏️ Edit'); eb2.type = 'button';
+          eb2.addEventListener('click', function () {
+            listCard.classList.remove('folded');
+            var r = listEl.querySelector('li[data-id="' + x.id + '"]'), b2 = r && r.querySelector('.btn-mini');
+            if (b2 && /Edit/.test(b2.textContent)) { b2.click(); setTimeout(function () { var f = listEl.querySelector('.edit-row'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }
+            else if (r) r.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          });
+          ln.querySelector('.pd-l').appendChild(eb2);
+        }
+        pd.appendChild(ln);
+      });
+      personDetail.appendChild(pd);
+      var sh = el('div', 'pd-sec');
+      sh.appendChild(el('h3', null, '🍽️ ' + nm + '\'s share of others\' spends (' + v.shareItems.length + ')'));
+      if (!v.shareItems.length) sh.appendChild(el('p', 'row-meta', 'Nothing yet.'));
+      v.shareItems.forEach(function (x) {
+        sh.appendChild(pdLine(lab(x.label), money(x.myShare), '', 'paid by ' + shortName(x.payer) + ' · ' + money(x.amount) + ' ÷ ' + x.splitWith.length + (x.everyone ? '' : ' (' + x.splitWith.map(shortName).join(', ') + ')') + ' · ' + dfmt(x.ts)));
+      });
+      personDetail.appendChild(sh);
+      if (v.settled.length) {
+        var sd = el('div', 'pd-sec');
+        sd.appendChild(el('h3', null, '✅ Already settled'));
+        v.settled.forEach(function (x) { sd.appendChild(pdLine(shortName(x.from) + ' paid ' + shortName(x.to), money(x.amount), 'pos', dfmt(x.ts))); });
+        personDetail.appendChild(sd);
+      }
+    }
+    function pdLine(title, amount, tone, meta) {
+      var r = el('div', 'pd-line');
+      var l = el('div', 'pd-l'); l.appendChild(el('span', 'pd-t', title)); if (meta) l.appendChild(el('small', null, meta));
+      r.appendChild(l); r.appendChild(el('b', 'pd-a ' + (tone || ''), amount));
+      return r;
+    }
+
     // Add Expense Card with Category + Date + Split Selector
     var addCard = el('div', 'card');
     var addHeading = el('h2', null, '+ Add your expense');
@@ -1044,6 +1141,17 @@
 
     var brand = el('p', 'brand');
     brand.innerHTML = 'Powered by SpendTrack';
+    // v166: a calmer page -- who pays whom on top, then your standing, people and adding a spend; the long lists fold away
+    transfersHeading.textContent = '💸 Who pays whom';
+    [transfersCard, summaryCard, personalCard, peopleCard, addCard, listCard, catCard, pairsCard].forEach(function (c) { app.appendChild(c); });
+    if (tripBanner) app.appendChild(tripBanner);   // "get the trip app" goes to the bottom, out of the way
+    byPersonCard.hidden = true;   // replaced by the People tiles
+    function fold(card, heading, open) {
+      card.classList.add('foldable'); if (!open) card.classList.add('folded');
+      heading.classList.add('fold-h'); heading.setAttribute('role', 'button'); heading.tabIndex = 0;
+      heading.addEventListener('click', function () { card.classList.toggle('folded'); });
+    }
+    fold(listCard, listHeading, false); fold(catCard, catHead, false); fold(pairsCard, pairsHeading, false);
     app.appendChild(brand);
 
     var knownParticipants = [];
@@ -1195,6 +1303,14 @@
       return li;
     }
 
+    // v166: the group is the trip's real members (from the server) plus the organiser, not the friend list baked into
+    // an old link or this browser's memory (an old link still listed someone who was removed, splitting by 6, not 5).
+    var serverMembers = null;
+    sb.rpc('trip_member_names', { p_invite_token: token }).then(function (res) {
+      if (!res.error && Array.isArray(res.data)) { serverMembers = res.data.map(function (r) { return r.member_name; }); refresh(); }
+    }, function () {});
+    var selectedPerson = null;   // whose breakdown is open in "People" (default: you)
+
     // v164: a friend can edit or delete the spends they added. While one is being edited the list is not redrawn
     // (the 20 s refresh would otherwise wipe what they are typing).
     var editingId = null, confirmDeleteId = null;
@@ -1233,7 +1349,10 @@
 
         var KL = window.KharchaLedger;
 
-        try {
+        if (serverMembers) {
+          namesSet.add('Sanjeev Yadav');   // the organiser (canonical name used everywhere on this page)
+          serverMembers.forEach(function (n) { var c = canonicalTripName(n); if (c) namesSet.add(c); });
+        } else try {
           var urlParamFriends = (new URLSearchParams(window.location.search).get('f') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
           urlParamFriends.forEach(function (f) {
             var c = canonicalTripName(f);
@@ -1292,7 +1411,8 @@
             payer: p,
             payee: payee,
             splitAmong: splitSubset,
-            isSettlement: isSettle
+            isSettlement: isSettle,
+            ts: e.spent_at ? Date.parse(e.spent_at) : null
           };
         });
 
@@ -1300,6 +1420,8 @@
         if (KL && typeof KL.tripSettlement === 'function') {
           settlement = KL.tripSettlement(mapped, participants, 'Sanjeev Yadav');
         }
+
+        renderPeople(mapped, participants, settlement);
 
         // Render Personal Standing Card
         personalCard.innerHTML = '';
@@ -1444,9 +1566,9 @@
           settlement.transfers.forEach(function (t) {
             var row = el('li', 'transfer-item');
             var who = el('div');
-            var fName = el('span', 'transfer-who', t.from);
+            var fName = el('span', 'transfer-who', shortName(t.from));
             var arrow = el('span', 'transfer-arrow', '➔');
-            var tName = el('span', 'transfer-who', t.to);
+            var tName = el('span', 'transfer-who', shortName(t.to));
             who.appendChild(fName); who.appendChild(arrow); who.appendChild(tName);
             row.appendChild(who);
 
@@ -1561,7 +1683,7 @@
           listEl.appendChild(el('li', 'empty', activeCatFilter ? 'No expenses in this category.' : 'No expenses yet -- be the first to add one.'));
         } else {
           visibleItems.forEach(function (e) {
-            var row = el('li', 'row');
+            var row = el('li', 'row'); row.setAttribute('data-id', e.id);
             var l = el('div', 'row-l');
             var cleanTitle = (KL && KL.tripItemLabel && !isTripSettlementEntry(e)) ? KL.tripItemLabel(e.description) : e.description;
             l.appendChild(el('span', 'row-desc', cleanTitle));
