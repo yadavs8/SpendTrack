@@ -1162,7 +1162,32 @@ html.theme-fade, html.theme-fade body, html.theme-fade *, html.theme-fade *::bef
 .th-pd-sec.own { padding: 8px 10px; border-radius: 12px; background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .35); }
 .th-pd-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
 .th-pd-line:last-child { border-bottom: 0; }
-.th-pd-l { display: grid; min-width: 0; } .th-pd-l span { font-weight: 600; font-size: 0.88rem; }
+.th-pd-l { display: grid; min-width: 0; overflow-wrap: anywhere; } .th-pd-l span { font-weight: 600; font-size: 0.88rem; }
 .th-pd-a { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .th-fold .th-card-h.tap { cursor: pointer; margin-bottom: 0; } .th-fold.open .th-card-h.tap { margin-bottom: 8px; }
 body.privacy .th-tr-amt, body.privacy .th-pd-a, body.privacy .th-pd-net, body.privacy .th-pd-stats b { filter: blur(7px); }
+
+/* v167: fewest payments / pay each person directly */
+.th-seg { display: flex; gap: 4px; padding: 3px; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.th-seg-b { flex: 1; border: 0; border-radius: 9px; padding: 7px 6px; background: transparent; color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+.th-seg-b.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.th-seg-note { margin: 0 0 6px; font-size: 0.76rem; }
+.th-tr-why { overflow-wrap: anywhere; color: var(--muted); font-size: 0.72rem; line-height: 1.35; }
+
+/* v168: what everyone spent */
+.th-sp-g { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-top: 8px; background: var(--bg); }
+.th-sp-h { display: flex; align-items: center; gap: 10px; }
+.th-sp-ht { flex: 1; display: grid; min-width: 0; } .th-sp-ht small { color: var(--muted); font-size: 0.74rem; }
+.th-sp-net { font-size: 0.8rem; font-weight: 800; white-space: nowrap; } .th-sp-net.get { color: #16a34a; } .th-sp-net.owe { color: var(--danger, #dc2626); }
+.th-sp-i { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0 0 44px; }
+.th-sp-g, .th-sp-i { min-width: 0; } .th-sp-il { display: grid; min-width: 0; overflow-wrap: anywhere; } .th-sp-il span { font-size: 0.86rem; font-weight: 600; } .th-sp-il small { color: var(--muted); font-size: 0.72rem; }
+.th-sp-i b { white-space: nowrap; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.th-sp-more { margin: 6px 0 0 44px; padding: 0; border: 0; background: transparent; color: var(--accent, #0284c7); font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+body.privacy .th-sp-i b, body.privacy .th-sp-net, body.privacy .th-sp-ht small { filter: blur(7px); }
+
+/* v169: who pays whom, grouped by payer */
+.th-pay-h { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0 2px; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.th-pay-h .owe { color: var(--danger, #dc2626); } .th-pay-h .get { color: #16a34a; }
+.th-pay-none { padding: 10px 0; }
+.th-who .th-pay-h + .th-tr { border-top: 0; }
+.th-who .th-tr { padding-left: 12px; }

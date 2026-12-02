@@ -586,6 +586,25 @@ t('v166: person-wise view of a trip (paid, shares, own dues, who pays whom)', ()
   });
 });
 
+t('v167: pay each person directly -- per-pair amounts, same totals as fewest payments', () => {
+  const people = ['Me', 'Vinay', 'Bijoy', 'Rahul', 'Sumanth'];
+  const exp = [
+    { id: 'a', label: 'Airbnb', amount: 50000, payer: 'Me' },
+    { id: 'f', label: 'Flight', amount: 26000, payer: 'Vinay', splitAmong: ['Bijoy', 'Vinay'] },
+    { id: 'g', label: 'Flight trv', amount: 11000, payer: 'Vinay', splitAmong: ['Bijoy'] },
+    { id: 'b', label: 'Tosh', amount: 12000, payer: 'Bijoy' }
+  ];
+  people.forEach(n => {
+    const few = L.tripPersonView(exp, people, 'Me', n), dir = L.tripPersonView(exp, people, 'Me', n, { direct: true });
+    const tot = v => Math.round((v.gets.reduce((a, x) => a + x.amount, 0) - v.pays.reduce((a, x) => a + x.amount, 0)) * 100);
+    assert.strictEqual(tot(few), Math.round(few.net * 100), n + ' fewest settles exactly');
+    assert.strictEqual(tot(dir), Math.round(dir.net * 100), n + ' direct settles exactly');
+  });
+  const bj = L.tripPersonView(exp, people, 'Me', 'Bijoy', { direct: true });
+  assert.deepStrictEqual(bj.pays.map(x => x.to).sort(), ['Me', 'Vinay']);          // Bijoy pays both, directly
+  assert.strictEqual(bj.pays.find(x => x.to === 'Me').amount, 10000 - 2400);           // his Airbnb fifth minus your fifth of his Tosh bill
+});
+
 console.log(n + ' tests passed');
 
 

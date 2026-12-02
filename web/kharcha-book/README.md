@@ -595,3 +595,12 @@ order it paid for is, and Amazon's own message about it (an email) usually never
 - Calmer page: the trip calendar (app) and All expenses / Spending by category / Why you owe (link) fold away until tapped; the old "Balances & shares" list is replaced by the People tiles; "Get the trip app" moves to the bottom. The banner shows your real share instead of total ÷ people.
 - **Fix:** the trip link worked out the group from the friend list baked into the link and the browser, so an old link that still named a removed friend split shared spends 6 ways. It now uses the trip's members from the server plus the organiser, the same group as the app.
 - Logic: `tripPersonView` in `ledger-logic.js` (same rules as `tripSettlement`; tests in `test-ledger.js`).
+
+## Pay each person directly (v167)
+**💸 Who pays whom** (app and trip link) has a switch: **Fewest payments** (default: the fewest transfers that settle everyone) or **Pay each person directly** (everyone pays each person they owe, after netting what the two owe each other; each row lists what it is for). What each person pays or gets in total is the same either way. The choice is remembered on the device; the People breakdown and "You owe / you get back" follow it. Logic: `tripSettlement(...).pairs`, `tripPersonView(..., { direct: true })`.
+
+## What everyone spent, on top (v168)
+- The trip now opens (app and trip link) with **🧾 What everyone spent**: one block per person (most paid first) with what they paid, their share, gets back / owes, and their spends, each saying who it was split among and how much each ("split among Vinay, Bijoy, Rahul · ₹1,066.67 each", "only for Bijoy"). The first three show; "Show all" opens the rest.
+- **💸 Who pays whom** follows, now **Pay each person directly** by default (so e.g. "Vinay → you ₹9,388.20" shows even though Vinay is owed money overall); **Fewest payments** is one tap away.
+- Long spend names wrap instead of pushing amounts off the screen.
+- **v169:** **💸 Who pays whom** is the first card again (above What everyone spent) and is grouped by payer: "Rahul pays ₹46,498.74 in total", then each person he pays and how much (with what it is for), biggest payer first; anyone who pays nobody says so ("Vinay pays nobody · gets back …").

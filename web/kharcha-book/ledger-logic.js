@@ -364,7 +364,7 @@
        own     - spends that are only theirs (split to them alone), e.g. a ticket you booked for them
        pays / gets - the fewest payments that settle the trip, as far as they are concerned
        settled - settle-up payments already made by or to them */
-  function tripPersonView(expenses, participants, ownerCanonical, person) {
+  function tripPersonView(expenses, participants, ownerCanonical, person, opts) {   // opts.direct: pays/gets per pair, not fewest payments
     var res = tripSettlement(expenses, participants, ownerCanonical);
     var names = res.people.map(function (x) { return x.name; });
     var owner = ownerCanonical || (names.indexOf('Me') >= 0 ? 'Me' : 'Sanjeev Yadav');
@@ -389,7 +389,7 @@
       if (idx >= 0 && withs.length === 1 && payer !== me) out.ownItems.push(item);
       else if (idx >= 0 && payer !== me) out.shareItems.push(item);
     });
-    res.transfers.forEach(function (t) {
+    (opts && opts.direct ? res.pairs : res.transfers).forEach(function (t) {
       if (t.from === me) out.pays.push({ to: t.to, amount: t.amount });
       if (t.to === me) out.gets.push({ from: t.from, amount: t.amount });
     });
